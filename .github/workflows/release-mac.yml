@@ -1,0 +1,90 @@
+name: Release Mac (arm64)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v1.4.*'
+      - 'v2.*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-mac:
+    runs-on: macos-14
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: |
+            desktop/package-lock.json
+            frontend/package-lock.json
+
+      - name: Build backend API jar
+        working-directory: backend
+        run: |
+          if [[ -f ./mvnw ]]; then
+            chmod +x ./mvnw
+            ./mvnw -B -DskipTests package
+          else
+            mvn -B -DskipTests package
+          fi
+
+      - name: Build frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Copy renderer into desktop
+        run: |
+          rm -rf desktop/renderer
+          cp -R frontend/dist desktop/renderer
+
+      - name: Package Mac runtimes + vision + API
+        run: |
+          chmod +x macos/scripts/*.sh
+          bash macos/scripts/package-api.sh
+          bash macos/scripts/package-vision.sh
+          bash macos/scripts/package-runtimes.sh
+          bash macos/scripts/make-icns.sh
+
+      - name: Build DMG
+        working-directory: desktop
+        env:
+          # Sem assinatura Apple nesta versão
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          npm ci
+          npm run dist:mac
+
+      - name: Upload DMG artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SmartGuard-AI-Mac-dmg
+          path: desktop/dist/*.dmg
+          if-no-files-found: error
+
+      - name: Publish to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: desktop/dist/*.dmg
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
