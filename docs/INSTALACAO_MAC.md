@@ -14,9 +14,17 @@ Arquivo: **`SmartGuard-AI-Mac.dmg`** (arm64)
 
 1. Baixe o `.dmg` e abra
 2. Arraste **SmartGuard AI** para a pasta **Aplicativos**
-3. Na **primeira abertura**, o macOS pode bloquear (app sem assinatura Apple):
-   - Clique com o botão direito no app → **Abrir** → **Abrir**
-   - Ou: Ajustes do Sistema → Privacidade e Segurança → **Abrir mesmo assim**
+3. Se o macOS disser que o app está **danificado/corrompido** (comum sem certificado Apple), abra o **Terminal** e rode:
+
+```bash
+sudo xattr -rd com.apple.quarantine "/Applications/SmartGuard AI.app"
+sudo codesign --force --deep --sign - "/Applications/SmartGuard AI.app"
+```
+
+Depois: Clique direito no app → **Abrir** → **Abrir**.
+
+Alternativa: Ajustes do Sistema → Privacidade e Segurança → **Abrir mesmo assim**.
+
 4. No primeiro acesso, cadastre o administrador local
 5. Cadastre as câmeras RTSP e inicie o stream
 
