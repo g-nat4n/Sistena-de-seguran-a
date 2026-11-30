@@ -108,6 +108,8 @@ Acesso local no celular (mesma rede): [`docs/PWA_REDE_LOCAL.md`](docs/PWA_REDE_L
 
 APK Android: [`docs/APK_ANDROID.md`](docs/APK_ANDROID.md)
 
+Push Android (notificação na bandeja): [`docs/PUSH_ANDROID_FCM.md`](docs/PUSH_ANDROID_FCM.md)
+
 Com o stream iniciado, o Vision Service detecta pessoas de forma **anônima** (YOLO) e envia alertas para a central (`simulated=false`), sem reconhecimento facial.
 
 ## Simulador Python

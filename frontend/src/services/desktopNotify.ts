@@ -1,5 +1,6 @@
 import { emitInAppAlertToast } from '../components/system/InAppAlertToast'
 import { addNotification } from './notificationStore'
+import { isNativeAndroid, showNativeAlertNotification } from './mobilePush'
 
 export type DesktopNotifyPayload = {
   title: string
@@ -34,6 +35,7 @@ function mirrorInApp(payload: DesktopNotifyPayload) {
 
 export async function ensureNotificationPermission(): Promise<boolean> {
   if (desktopBridge()?.showNotification) return true
+  if (isNativeAndroid()) return true
   if (typeof window === 'undefined' || !('Notification' in window)) return false
   if (Notification.permission === 'granted') return true
   if (Notification.permission === 'denied') return false
@@ -48,6 +50,12 @@ export async function showAlertNotification(payload: DesktopNotifyPayload): Prom
   if (desktop?.showNotification) {
     await desktop.showNotification(payload)
     return
+  }
+
+  // Android nativo: notificação na bandeja (estilo WhatsApp)
+  if (isNativeAndroid()) {
+    const shown = await showNativeAlertNotification(payload)
+    if (shown) return
   }
 
   const allowed = await ensureNotificationPermission()

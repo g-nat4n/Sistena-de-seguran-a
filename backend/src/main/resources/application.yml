@@ -48,6 +48,10 @@ smartguard:
     enabled: ${REMOTE_GATEWAY_ENABLED:false}
     viewer-base-url: ${REMOTE_VIEWER_BASE_URL:}
     path-prefix: ${REMOTE_PATH_PREFIX:smartguard}
+  fcm:
+    enabled: ${FCM_ENABLED:false}
+    credentials-file: ${FCM_CREDENTIALS_FILE:}
+    credentials-json: ${FCM_CREDENTIALS_JSON:}
   backup:
     dir: ${BACKUP_DIR:}
 

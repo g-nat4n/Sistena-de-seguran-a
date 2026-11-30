@@ -7,6 +7,7 @@ import {
   registerUser as registerRequest,
   type RegisterPayload,
 } from '../services/authService'
+import { registerMobilePush } from '../services/mobilePush'
 import type { AuthUser } from '../types/auth'
 
 interface AuthContextValue {
@@ -46,6 +47,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       try {
         setUser(await fetchMe())
+        void registerMobilePush()
       } catch {
         logoutRequest()
         setUser(null)
@@ -62,9 +64,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       async login(email, password) {
         setUser(toUser(await loginRequest(email, password)))
+        void registerMobilePush()
       },
       async register(payload) {
         setUser(toUser(await registerRequest(payload)))
+        void registerMobilePush()
       },
       logout() {
         logoutRequest()

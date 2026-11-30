@@ -31,6 +31,7 @@ public class AlertNotifyService {
     private final AppSettingsService appSettingsService;
     private final TelegramNotifyService telegramNotifyService;
     private final EmailNotifyService emailNotifyService;
+    private final FcmPushService fcmPushService;
     private final AlertLabelMapper alertLabelMapper;
     private final AlertEvidenceRepository alertEvidenceRepository;
     private final AppPaths appPaths;
@@ -40,10 +41,17 @@ public class AlertNotifyService {
         try {
             if (alert == null || alert.getPriority() == null) return;
             if (!appSettingsService.shouldNotify(alert.getPriority())) return;
-            if (!appSettingsService.telegramEnabled() && !appSettingsService.emailEnabled()) return;
 
             String body = buildBody(alert, camera);
             String subject = "[SmartGuard] " + alert.getPriority() + " · " + alert.getPublicId();
+            String pushTitle = "🚨 ATENÇÃO · " + alertLabelMapper.toLabel(alert.getType());
+
+            // Push Android (FCM) — aparece na bandeja mesmo com app fechado
+            fcmPushService.sendToAll(
+                    pushTitle,
+                    summarizeForPush(body),
+                    alert.getId() == null ? alert.getPublicId() : String.valueOf(alert.getId())
+            );
 
             if (appSettingsService.telegramEnabled()) {
                 Optional<LocalMedia> media = resolveLocalMedia(alert.getId());
@@ -71,6 +79,12 @@ public class AlertNotifyService {
                 """.formatted(priority == null ? "HIGH" : priority.name());
         String subject = "[SmartGuard] Teste de alerta " + (priority == null ? "HIGH" : priority.name());
 
+        results.addAll(fcmPushService.sendToAll(
+                "🚨 ATENÇÃO · Teste SmartGuard",
+                "Se você viu esta notificação no celular, o push está OK.",
+                "test"
+        ));
+
         if (appSettingsService.telegramEnabled()) {
             results.addAll(telegramNotifyService.send(body));
         } else {
@@ -82,6 +96,13 @@ public class AlertNotifyService {
             results.add("E-mail desligado");
         }
         return results;
+    }
+
+    private String summarizeForPush(String body) {
+        if (body == null) return "Novo alerta SmartGuard";
+        String flat = body.replace('\n', ' ').replaceAll("\\s+", " ").trim();
+        if (flat.length() <= 160) return flat;
+        return flat.substring(0, 157) + "...";
     }
 
     private Optional<LocalMedia> resolveLocalMedia(Long alertId) {
