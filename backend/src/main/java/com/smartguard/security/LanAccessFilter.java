@@ -28,7 +28,7 @@ public class LanAccessFilter extends OncePerRequestFilter {
 
     public LanAccessFilter(
             @Value("${smartguard.network.mode:standalone}") String mode,
-            @Value("${smartguard.network.lan-allow-cidrs:10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.1/32}") String cidrs
+            @Value("${smartguard.network.lan-allow-cidrs:10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10,127.0.0.1/32}") String cidrs
     ) {
         this.mode = mode;
         this.allowCidrs = Arrays.stream(cidrs.split(",")).map(String::trim).filter(s -> !s.isBlank()).toList();

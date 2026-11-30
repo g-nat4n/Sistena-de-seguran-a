@@ -43,7 +43,11 @@ smartguard:
     dir: ${EVIDENCE_DIR:}
   network:
     mode: ${SMARTGUARD_NETWORK_MODE:standalone}
-    lan-allow-cidrs: ${LAN_ALLOW_CIDRS:10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.1/32}
+    lan-allow-cidrs: ${LAN_ALLOW_CIDRS:10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10,127.0.0.1/32}
+  remote:
+    enabled: ${REMOTE_GATEWAY_ENABLED:false}
+    viewer-base-url: ${REMOTE_VIEWER_BASE_URL:}
+    path-prefix: ${REMOTE_PATH_PREFIX:smartguard}
   backup:
     dir: ${BACKUP_DIR:}
 

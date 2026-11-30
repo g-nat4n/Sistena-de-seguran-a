@@ -29,6 +29,7 @@ public class CameraRtspService {
     private final SecretEncryptionService secretEncryptionService;
     private final VisionServiceClient visionServiceClient;
     private final CameraService cameraService;
+    private final RemoteGatewayService remoteGatewayService;
 
     @Transactional
     public CameraResponse configureRtsp(Long cameraId, CameraRtspConfigRequest request) {
@@ -57,6 +58,9 @@ public class CameraRtspService {
         camera.setRtspPath(path);
         camera.setRtspUsername(username);
         camera.setRtspUrl(buildPublicRtspReference(host, port, path));
+        camera.setRemoteStreamPath(remoteGatewayService.buildStreamPath(camera));
+        camera.setRemoteViewerUrl(remoteGatewayService.buildViewerUrl(camera));
+        camera.setRemoteWhepUrl(remoteGatewayService.buildWhepUrl(camera));
 
         if (request.password() != null && !request.password().isBlank()) {
             camera.setRtspPasswordEnc(secretEncryptionService.encrypt(request.password().trim()));

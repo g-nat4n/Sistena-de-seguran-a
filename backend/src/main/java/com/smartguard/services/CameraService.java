@@ -20,6 +20,7 @@ public class CameraService {
 
     private final CameraRepository cameraRepository;
     private final StoreRepository storeRepository;
+    private final RemoteGatewayService remoteGatewayService;
 
     @Transactional(readOnly = true)
     public List<CameraResponse> listAll() {
@@ -102,6 +103,10 @@ public class CameraService {
 
     CameraResponse toResponse(Camera camera) {
         StreamState streamState = camera.getStreamState() == null ? StreamState.IDLE : camera.getStreamState();
+        boolean remoteAvailable = remoteGatewayService.isRemoteAvailable(camera);
+        String remoteStreamPath = remoteAvailable ? remoteGatewayService.buildStreamPath(camera) : null;
+        String remoteViewerUrl = remoteAvailable ? remoteGatewayService.buildViewerUrl(camera) : null;
+        String remoteWhepUrl = remoteAvailable ? remoteGatewayService.buildWhepUrl(camera) : null;
         return new CameraResponse(
                 camera.getId(),
                 camera.getName(),
@@ -120,7 +125,11 @@ public class CameraService {
                 camera.getLastSeenAt(),
                 camera.getLastTestedAt(),
                 camera.getLastError(),
-                camera.getUpdatedAt()
+                camera.getUpdatedAt(),
+                remoteAvailable,
+                remoteStreamPath,
+                remoteViewerUrl,
+                remoteWhepUrl
         );
     }
 }

@@ -26,6 +26,10 @@ export interface Camera {
   lastSeenAt?: string | null
   lastTestedAt?: string | null
   lastError?: string | null
+  remoteAvailable?: boolean
+  remoteStreamPath?: string | null
+  remoteViewerUrl?: string | null
+  remoteWhepUrl?: string | null
   updatedAt: string
 }
 

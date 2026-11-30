@@ -16,6 +16,10 @@ const DEFAULTS = {
   clientId: '',
   keepApiOnExit: false,
   instanceId: '',
+  remoteGatewayEnabled: true,
+  remoteViewerBaseUrl: '',
+  lanEnabled: true,
+  lanUiPort: 4173,
 }
 
 function configPath() {
@@ -77,6 +81,10 @@ function loadConfig() {
   if (!cfg.apiPort) cfg.apiPort = 8080
   if (!cfg.clientId) cfg.clientId = randomUUID()
   if (typeof cfg.keepApiOnExit !== 'boolean') cfg.keepApiOnExit = false
+  if (typeof cfg.remoteGatewayEnabled !== 'boolean') cfg.remoteGatewayEnabled = true
+  if (typeof cfg.remoteViewerBaseUrl !== 'string') cfg.remoteViewerBaseUrl = ''
+  if (typeof cfg.lanEnabled !== 'boolean') cfg.lanEnabled = true
+  if (!cfg.lanUiPort) cfg.lanUiPort = 4173
 
   cfg.instanceId = installInstanceId()
   cfg.installRoot = installRoot()

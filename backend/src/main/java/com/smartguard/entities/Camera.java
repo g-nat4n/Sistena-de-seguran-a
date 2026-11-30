@@ -92,6 +92,15 @@ public class Camera {
     @Column(length = 500)
     private String lastError;
 
+    @Column(length = 255)
+    private String remoteStreamPath;
+
+    @Column(length = 500)
+    private String remoteViewerUrl;
+
+    @Column(length = 500)
+    private String remoteWhepUrl;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "store_id", nullable = false)
     private Store store;

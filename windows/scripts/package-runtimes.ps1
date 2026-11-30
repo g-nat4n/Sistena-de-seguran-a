@@ -3,6 +3,7 @@ $ErrorActionPreference = 'Stop'
 $Root = Resolve-Path (Join-Path $PSScriptRoot '..\..')
 $Cache = Join-Path $Root 'windows\dist\cache'
 $JreOut = Join-Path $Root 'windows\dist\runtime\jre'
+$MediaMtxOut = Join-Path $Root 'windows\dist\runtime\mediamtx'
 $PyOut = Join-Path $Root 'windows\dist\vision\python'
 $Req = Join-Path $Root 'ai\requirements-rtsp.txt'
 
@@ -28,6 +29,19 @@ if (Test-Path $JreOut) { Remove-Item -Recurse -Force $JreOut }
 New-Item -ItemType Directory -Force -Path (Split-Path $JreOut) | Out-Null
 Move-Item $Inner.FullName $JreOut
 Write-Host "JRE em $JreOut"
+
+Write-Host '==> Baixando MediaMTX (Windows amd64)...'
+$MtxVersion = 'v1.21.4'
+$MtxZip = Join-Path $Cache "mediamtx_$MtxVersion`_windows_amd64.zip"
+$MtxUrl = "https://github.com/bluenviron/mediamtx/releases/download/$MtxVersion/mediamtx_$MtxVersion`_windows_amd64.zip"
+Invoke-WebRequest -Uri $MtxUrl -OutFile $MtxZip -UseBasicParsing
+$MtxTmp = Join-Path $Cache 'mediamtx-extract'
+if (Test-Path $MtxTmp) { Remove-Item -Recurse -Force $MtxTmp }
+Expand-Archive -Path $MtxZip -DestinationPath $MtxTmp -Force
+if (Test-Path $MediaMtxOut) { Remove-Item -Recurse -Force $MediaMtxOut }
+New-Item -ItemType Directory -Force -Path $MediaMtxOut | Out-Null
+Copy-Item (Join-Path $MtxTmp 'mediamtx.exe') (Join-Path $MediaMtxOut 'mediamtx.exe') -Force
+Write-Host "MediaMTX em $MediaMtxOut"
 
 Write-Host '==> Baixando Python embeddable 3.11.9...'
 $PyZip = Join-Path $Cache 'python-embed.zip'

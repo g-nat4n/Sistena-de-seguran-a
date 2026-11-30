@@ -27,6 +27,7 @@ export function CameraCard({ camera }: { camera: Camera }) {
             cameraId={camera.id}
             cameraName={camera.name}
             connected
+            remoteViewerUrl={camera.remoteViewerUrl}
             refreshMs={700}
             className="!aspect-auto h-full"
           />

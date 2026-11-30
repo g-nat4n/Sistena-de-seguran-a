@@ -20,6 +20,10 @@ public record CameraResponse(
         Instant lastSeenAt,
         Instant lastTestedAt,
         String lastError,
-        Instant updatedAt
+        Instant updatedAt,
+        boolean remoteAvailable,
+        String remoteStreamPath,
+        String remoteViewerUrl,
+        String remoteWhepUrl
 ) {
 }

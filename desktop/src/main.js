@@ -1,6 +1,8 @@
 const { app, BrowserWindow, ipcMain, shell, Menu, Notification, nativeImage } = require('electron')
 const path = require('path')
 const http = require('http')
+const https = require('https')
+const os = require('os')
 const { spawn, spawnSync } = require('child_process')
 const fs = require('fs')
 const { loadConfig, saveConfig, dataDir, logsDir, instanceRoot, legacyDataDir } = require('./config')
@@ -10,9 +12,12 @@ let mainWindow = null
 let toastWindow = null
 let localApiProcess = null
 let localVisionProcess = null
+let localMediaMtxProcess = null
+let lanUiServer = null
 let config = null
 let startedApiByApp = false
 let startedVisionByApp = false
+let startedMediaMtxByApp = false
 
 // Evita duas janelas brigando pelas portas 8080/8090
 const gotTheLock = app.requestSingleInstanceLock()
@@ -148,6 +153,21 @@ function visionHealthCheck(timeoutMs = 2500) {
   })
 }
 
+function mediaMtxHealthCheck(timeoutMs = 2500) {
+  return new Promise((resolve) => {
+    try {
+      const req = http.get('http://127.0.0.1:8889/', { timeout: timeoutMs }, (res) => {
+        resolve(res.statusCode >= 200 && res.statusCode < 500)
+        res.resume()
+      })
+      req.on('timeout', () => { req.destroy(); resolve(false) })
+      req.on('error', () => resolve(false))
+    } catch {
+      resolve(false)
+    }
+  })
+}
+
 function isWin() {
   return process.platform === 'win32'
 }
@@ -272,6 +292,315 @@ function runSync(cmd, args, opts = {}) {
     windowsHide: true,
     ...opts,
   })
+}
+
+function localIPv4s() {
+  const nets = os.networkInterfaces()
+  const ips = []
+  for (const values of Object.values(nets)) {
+    for (const net of values || []) {
+      if (net.family === 'IPv4' && !net.internal) ips.push(net.address)
+    }
+  }
+  return ips
+}
+
+function createLanUiServer() {
+  if (!config?.lanEnabled) return null
+  const renderer = resolveRendererIndex()
+  if (!renderer || !fs.existsSync(renderer)) return null
+  const rendererDir = path.dirname(renderer)
+  const indexHtmlRaw = fs.readFileSync(renderer, 'utf8')
+
+  return http.createServer((req, res) => {
+    const reqUrl = new URL(req.url || '/', 'http://127.0.0.1')
+    let pathname = decodeURIComponent(reqUrl.pathname || '/')
+
+    // Proxy /api -> backend local (evita CORS no celular/Tailscale)
+    if (pathname === '/api' || pathname.startsWith('/api/')) {
+      const target = `http://127.0.0.1:${config.apiPort}${req.url || '/api'}`
+      const headers = { ...req.headers, host: `127.0.0.1:${config.apiPort}` }
+      // Origin remoto (Tailscale/LAN) gera 403 no CORS antigo do JAR; proxy é same-origin.
+      delete headers.origin
+      delete headers.Origin
+      delete headers.referer
+      delete headers.Referer
+      const proxyReq = http.request(target, { method: req.method, headers }, (proxyRes) => {
+        const outHeaders = { ...proxyRes.headers }
+        outHeaders['access-control-allow-origin'] = req.headers.origin || '*'
+        outHeaders['access-control-allow-credentials'] = 'true'
+        res.writeHead(proxyRes.statusCode || 502, outHeaders)
+        proxyRes.pipe(res)
+      })
+      proxyReq.on('error', () => {
+        res.writeHead(502, { 'Content-Type': 'application/json' })
+        res.end(JSON.stringify({ error: 'API local indisponível' }))
+      })
+      req.pipe(proxyReq)
+      return
+    }
+
+    if (pathname === '/') pathname = '/index.html'
+
+    const filePath = path.normalize(path.join(rendererDir, pathname))
+    const rendererRoot = path.normalize(rendererDir + path.sep)
+    if (!filePath.startsWith(rendererRoot)) {
+      res.writeHead(403)
+      res.end('Forbidden')
+      return
+    }
+
+    if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory() || pathname === '/index.html') {
+      // Usa o mesmo host/porta que o celular abriu (Tailscale ou LAN)
+      const hostHeader = String(req.headers.host || '').trim()
+      const lanApiBase = hostHeader
+        ? `http://${hostHeader}/api`
+        : `http://${localIPv4s()[0] || '127.0.0.1'}:${config.lanUiPort}/api`
+      const injected = indexHtmlRaw.includes('__SMARTGUARD_API_BASE_URL__')
+        ? indexHtmlRaw
+        : indexHtmlRaw.replace(
+          '</head>',
+          `  <script>window.__SMARTGUARD_API_BASE_URL__='${lanApiBase}'</script>\n</head>`
+        )
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
+      res.end(injected)
+      return
+    }
+
+    const ext = path.extname(filePath).toLowerCase()
+    const contentTypes = {
+      '.js': 'text/javascript; charset=utf-8',
+      '.css': 'text/css; charset=utf-8',
+      '.json': 'application/json; charset=utf-8',
+      '.png': 'image/png',
+      '.jpg': 'image/jpeg',
+      '.jpeg': 'image/jpeg',
+      '.svg': 'image/svg+xml',
+      '.webmanifest': 'application/manifest+json; charset=utf-8',
+      '.ico': 'image/x-icon',
+      '.woff2': 'font/woff2',
+      '.html': 'text/html; charset=utf-8',
+      '.txt': 'text/plain; charset=utf-8',
+    }
+    res.writeHead(200, { 'Content-Type': contentTypes[ext] || 'application/octet-stream' })
+    fs.createReadStream(filePath).pipe(res)
+  })
+}
+
+function mediamtxRuntimeDir() {
+  return path.join(dataDir(), 'runtime', 'mediamtx')
+}
+
+function mediamtxConfigPath() {
+  return path.join(dataDir(), 'mediamtx.yml')
+}
+
+function mediamtxBinaryPath() {
+  if (isWin()) return path.join(mediamtxRuntimeDir(), 'mediamtx.exe')
+  return path.join(mediamtxRuntimeDir(), 'mediamtx')
+}
+
+function bundledMediaMtxPath() {
+  const name = isWin() ? 'mediamtx.exe' : 'mediamtx'
+  const candidates = [
+    path.join(process.resourcesPath || '', 'runtime', 'mediamtx', name),
+    path.join(__dirname, '..', '..', 'windows', 'dist', 'runtime', 'mediamtx', name),
+    path.join(__dirname, '..', '..', 'macos', 'dist', 'runtime', 'mediamtx', name),
+  ]
+  return candidates.find((p) => fs.existsSync(p)) || null
+}
+
+function mediamtxDownloadMeta() {
+  const version = 'v1.21.4'
+  if (isWin()) {
+    return {
+      version,
+      url: `https://github.com/bluenviron/mediamtx/releases/download/${version}/mediamtx_${version}_windows_amd64.zip`,
+      archiveName: `mediamtx_${version}_windows_amd64.zip`,
+      extractType: 'zip',
+    }
+  }
+  return {
+    version,
+    url: `https://github.com/bluenviron/mediamtx/releases/download/${version}/mediamtx_${version}_darwin_arm64.tar.gz`,
+    archiveName: `mediamtx_${version}_darwin_arm64.tar.gz`,
+    extractType: 'targz',
+  }
+}
+
+function downloadFile(url, dest) {
+  return new Promise((resolve, reject) => {
+    const transport = url.startsWith('https://') ? https : http
+    const req = transport.get(url, (res) => {
+      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+        res.resume()
+        return resolve(downloadFile(res.headers.location, dest))
+      }
+      if (res.statusCode !== 200) {
+        res.resume()
+        return reject(new Error(`download HTTP ${res.statusCode}`))
+      }
+      fs.mkdirSync(path.dirname(dest), { recursive: true })
+      const out = fs.createWriteStream(dest)
+      res.pipe(out)
+      out.on('finish', () => out.close(() => resolve(dest)))
+      out.on('error', reject)
+    })
+    req.on('error', reject)
+  })
+}
+
+function escapeYamlSingle(str) {
+  return String(str ?? '').replace(/'/g, "''")
+}
+
+async function ensureMediaMtxBinary(logFile) {
+  const bundled = bundledMediaMtxPath()
+  const localBin = mediamtxBinaryPath()
+  if (bundled) {
+    fs.mkdirSync(path.dirname(localBin), { recursive: true })
+    fs.copyFileSync(bundled, localBin)
+    if (!isWin()) {
+      fs.chmodSync(localBin, 0o755)
+    }
+    appendLog(logFile, `MediaMTX embutido copiado: ${localBin}\n`)
+    return localBin
+  }
+  if (fs.existsSync(localBin)) {
+    return localBin
+  }
+
+  const meta = mediamtxDownloadMeta()
+  const cacheDir = path.join(dataDir(), 'cache')
+  const archive = path.join(cacheDir, meta.archiveName)
+  const extractDir = path.join(cacheDir, `mediamtx-${meta.version}-extract`)
+  fs.mkdirSync(cacheDir, { recursive: true })
+  appendLog(logFile, `Baixando MediaMTX ${meta.version}\n`)
+  await downloadFile(meta.url, archive)
+
+  rmDirRecursive(extractDir)
+  fs.mkdirSync(extractDir, { recursive: true })
+  if (meta.extractType === 'zip') {
+    runSync('powershell', ['-NoProfile', '-Command', `Expand-Archive -Path '${archive}' -DestinationPath '${extractDir}' -Force`])
+  } else {
+    runSync('tar', ['-xzf', archive, '-C', extractDir])
+  }
+
+  const extractedBin = isWin()
+    ? path.join(extractDir, 'mediamtx.exe')
+    : path.join(extractDir, 'mediamtx')
+  if (!fs.existsSync(extractedBin)) {
+    throw new Error('binário do MediaMTX não encontrado após extração')
+  }
+  fs.mkdirSync(path.dirname(localBin), { recursive: true })
+  fs.copyFileSync(extractedBin, localBin)
+  if (!isWin()) {
+    fs.chmodSync(localBin, 0o755)
+  }
+  appendLog(logFile, `MediaMTX pronto em ${localBin}\n`)
+  return localBin
+}
+
+function fetchInternalRemoteConfig(token) {
+  const apiBase = (config && config.apiBaseUrl) ? config.apiBaseUrl : 'http://127.0.0.1:8080/api'
+  const endpoint = apiBase.replace(/\/api\/?$/, '') + '/api/internal/cameras/remote-config'
+  return new Promise((resolve, reject) => {
+    const req = http.request(
+      endpoint,
+      {
+        method: 'GET',
+        headers: { 'X-Service-Token': token },
+        timeout: 8000,
+      },
+      (res) => {
+        let data = ''
+        res.on('data', (c) => { data += c })
+        res.on('end', () => {
+          if (res.statusCode !== 200) {
+            return reject(new Error(`remote-config HTTP ${res.statusCode}: ${data}`))
+          }
+          try {
+            resolve(JSON.parse(data))
+          } catch (err) {
+            reject(err)
+          }
+        })
+      }
+    )
+    req.on('timeout', () => { req.destroy(); reject(new Error('timeout remote-config')) })
+    req.on('error', reject)
+    req.end()
+  })
+}
+
+function writeMediaMtxConfig(remoteConfig) {
+  const streamLines = (remoteConfig.streams || []).map((it) => {
+    const key = String(it.streamPath || '')
+    return `  '${escapeYamlSingle(key)}':\n    source: '${escapeYamlSingle(it.rtspUrl)}'`
+  })
+  const yml = [
+    'logLevel: warn',
+    'api: no',
+    'rtsp: yes',
+    'webrtc: yes',
+    'webrtcAddress: :8889',
+    'webrtcAllowOrigin: "*"',
+    'webrtcLocalUDPAddress: :8189',
+    'webrtcIPsFromInterfaces: yes',
+    'webrtcAdditionalHosts:',
+    '  - 127.0.0.1',
+    'paths:',
+    ...(streamLines.length ? streamLines : ["  'placeholder':", '    source: publisher']),
+    '',
+  ].join('\n')
+  fs.writeFileSync(mediamtxConfigPath(), yml, 'utf8')
+}
+
+async function ensureMediaMtx() {
+  const logs = logsDir()
+  const logFile = path.join(logs, 'mediamtx-launcher.log')
+
+  const serviceToken = 'smartguard-vision-dev-token'
+  let remoteCfg
+  try {
+    remoteCfg = await fetchInternalRemoteConfig(serviceToken)
+  } catch (err) {
+    appendLog(logFile, `remote-config indisponível: ${String(err)}\n`)
+    return false
+  }
+  if (!remoteCfg || !remoteCfg.enabled) {
+    appendLog(logFile, 'gateway remoto desabilitado\n')
+    return false
+  }
+
+  const bin = await ensureMediaMtxBinary(logFile)
+  writeMediaMtxConfig(remoteCfg)
+
+  if (await mediaMtxHealthCheck()) {
+    sendSplash('splash-status', 'Gateway remoto já está no ar')
+    return true
+  }
+
+  sendSplash('splash-status', 'Iniciando gateway remoto (MediaMTX)…')
+  localMediaMtxProcess = spawn(bin, [mediamtxConfigPath()], {
+    cwd: mediamtxRuntimeDir(),
+    detached: false,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
+  startedMediaMtxByApp = true
+  localMediaMtxProcess.stdout.on('data', (buf) => appendLog(logFile, buf.toString()))
+  localMediaMtxProcess.stderr.on('data', (buf) => appendLog(logFile, buf.toString()))
+  localMediaMtxProcess.on('exit', (code) => {
+    appendLog(logFile, `\nMediaMTX exit code=${code}\n`)
+    localMediaMtxProcess = null
+  })
+
+  for (let i = 0; i < 20; i++) {
+    await new Promise((r) => setTimeout(r, 500))
+    if (await mediaMtxHealthCheck()) return true
+  }
+  appendLog(logFile, 'MediaMTX não respondeu na 8889\n')
+  return false
 }
 
 async function ensureVision() {
@@ -409,6 +738,7 @@ function stopStraySmartGuardProcesses() {
   }
   spawnSync('pkill', ['-f', 'smartguard-api.jar'], { encoding: 'utf8' })
   spawnSync('pkill', ['-f', 'uvicorn app.main'], { encoding: 'utf8' })
+  spawnSync('pkill', ['-f', 'mediamtx'], { encoding: 'utf8' })
 }
 
 function rmDirRecursive(target) {
@@ -452,22 +782,31 @@ async function ensureLocalStack() {
   sendSplash('splash-status', 'Abrindo banco só desta instalação…')
   const logFile = path.join(logs, 'api-launcher.log')
   appendLog(logFile, `\n==== ${new Date().toISOString()} starting API instance=${config.instanceId} data=${dir} ====\n`)
+  const remoteViewerBaseUrl = config.remoteViewerBaseUrl && config.remoteViewerBaseUrl.trim().length > 0
+    ? config.remoteViewerBaseUrl.trim()
+    : 'http://127.0.0.1:8889'
 
   localApiProcess = spawn(java, [
     '-jar', jar,
     `--server.port=${config.apiPort}`,
-    '--server.address=127.0.0.1',
+    `--server.address=${config.lanEnabled ? '0.0.0.0' : '127.0.0.1'}`,
     `--smartguard.data-dir=${dir}`,
   ], {
     env: {
       ...process.env,
       SPRING_PROFILES_ACTIVE: 'sqlite',
-      SMARTGUARD_NETWORK_MODE: 'standalone',
+      SMARTGUARD_NETWORK_MODE: config.lanEnabled ? 'server' : 'standalone',
       SMARTGUARD_DATA_DIR: dir,
-      SERVER_ADDRESS: '127.0.0.1',
+      SERVER_ADDRESS: config.lanEnabled ? '0.0.0.0' : '127.0.0.1',
       SERVER_PORT: String(config.apiPort),
       VISION_BASE_URL: 'http://127.0.0.1:8090',
-      CORS_ORIGINS: 'http://localhost:5173,http://127.0.0.1:5173,null,app://smartguard',
+      REMOTE_GATEWAY_ENABLED: config.remoteGatewayEnabled ? 'true' : 'false',
+      REMOTE_VIEWER_BASE_URL: remoteViewerBaseUrl,
+      REMOTE_PATH_PREFIX: config.instanceId,
+      CORS_ORIGINS: config.lanEnabled
+        ? '*'
+        : 'http://localhost:5173,http://127.0.0.1:5173,null,app://smartguard',
+      LAN_ALLOW_CIDRS: process.env.LAN_ALLOW_CIDRS || '10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10,127.0.0.1/32',
     },
     detached: false,
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -502,6 +841,7 @@ async function ensureLocalStack() {
   }
 
   await ensureVision()
+  await ensureMediaMtx()
   return true
 }
 function resolveRendererIndex() {
@@ -511,11 +851,24 @@ function resolveRendererIndex() {
 }
 
 function openMainWindow() {
+  if (config?.lanEnabled && !lanUiServer) {
+    lanUiServer = createLanUiServer()
+    if (lanUiServer) {
+      lanUiServer.listen(config.lanUiPort, '0.0.0.0')
+    }
+  }
+  const lanIps = localIPv4s()
   const preloadData = {
     apiBaseUrl: config.apiBaseUrl,
     mode: 'standalone',
     clientId: config.clientId,
     dataDir: dataDir(),
+    visionUrl: 'http://127.0.0.1:8090',
+    mediamtxBaseUrl: 'http://127.0.0.1:8889',
+    lanEnabled: Boolean(config?.lanEnabled),
+    lanUiPort: config?.lanUiPort || 4173,
+    lanIps,
+    lanUiUrls: lanIps.map((ip) => `http://${ip}:${config?.lanUiPort || 4173}`),
   }
 
   mainWindow = new BrowserWindow({
@@ -571,11 +924,18 @@ async function boot() {
 
 function stopOwnedProcesses() {
   if (config && config.keepApiOnExit) return
+  if (lanUiServer) {
+    try { lanUiServer.close() } catch { /* ignore */ }
+    lanUiServer = null
+  }
   if (startedVisionByApp && localVisionProcess && !localVisionProcess.killed) {
     try { localVisionProcess.kill() } catch { /* ignore */ }
   }
   if (startedApiByApp && localApiProcess && !localApiProcess.killed) {
     try { localApiProcess.kill() } catch { /* ignore */ }
+  }
+  if (startedMediaMtxByApp && localMediaMtxProcess && !localMediaMtxProcess.killed) {
+    try { localMediaMtxProcess.kill() } catch { /* ignore */ }
   }
 }
 
@@ -585,10 +945,22 @@ ipcMain.on('splash-retry', () => {
 
 ipcMain.handle('get-config', () => loadConfig())
 ipcMain.handle('save-config', (_e, next) => {
-  const merged = { ...loadConfig(), ...next, mode: 'standalone', apiHost: '127.0.0.1' }
+  const merged = { ...loadConfig(), ...next, mode: 'standalone' }
   saveConfig(merged)
   config = loadConfig()
   return config
+})
+ipcMain.handle('get-lan-info', () => {
+  const ips = localIPv4s()
+  const uiPort = config?.lanUiPort || 4173
+  const apiPort = config?.apiPort || 8080
+  return {
+    ips,
+    uiPort,
+    apiPort,
+    uiUrls: ips.map((ip) => `http://${ip}:${uiPort}`),
+    apiUrls: ips.map((ip) => `http://${ip}:${apiPort}/api`),
+  }
 })
 ipcMain.handle('open-data-dir', async () => {
   const dir = dataDir()

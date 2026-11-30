@@ -4,6 +4,8 @@ type Cfg = {
   mode: string
   apiPort: number
   keepApiOnExit: boolean
+  lanEnabled: boolean
+  lanUiPort: number
   dataDir?: string
   instanceId?: string
   installRoot?: string
@@ -23,6 +25,13 @@ type DesktopApi = {
     version?: string | null
     message?: string | null
   }>
+  getLanInfo?: () => Promise<{
+    ips: string[]
+    uiPort: number
+    apiPort: number
+    uiUrls: string[]
+    apiUrls: string[]
+  }>
 }
 
 export function DesktopSetupPage() {
@@ -30,7 +39,16 @@ export function DesktopSetupPage() {
     mode: 'standalone',
     apiPort: 8080,
     keepApiOnExit: false,
+    lanEnabled: true,
+    lanUiPort: 4173,
   })
+  const [lanInfo, setLanInfo] = useState<{
+    ips: string[]
+    uiPort: number
+    apiPort: number
+    uiUrls: string[]
+    apiUrls: string[]
+  } | null>(null)
   const [saved, setSaved] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const desktop = (window as unknown as { smartguardDesktop?: DesktopApi }).smartguardDesktop
@@ -41,11 +59,14 @@ export function DesktopSetupPage() {
         mode: 'standalone',
         apiPort: Number(c.apiPort) || 8080,
         keepApiOnExit: Boolean(c.keepApiOnExit),
+        lanEnabled: Boolean(c.lanEnabled ?? true),
+        lanUiPort: Number(c.lanUiPort) || 4173,
         dataDir: c.dataDir,
         instanceId: c.instanceId,
         installRoot: c.installRoot,
       }),
     )
+    desktop?.getLanInfo?.().then(setLanInfo).catch(() => undefined)
   }, [desktop])
 
   if (!desktop) {
@@ -100,6 +121,39 @@ export function DesktopSetupPage() {
       </label>
 
       <div className="rounded-xl border border-sg-border bg-sg-card/70 p-4">
+        <p className="text-sm font-medium text-sg-text">Acesso pela mesma rede (celular/outro PC)</p>
+        <label className="mt-3 flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={cfg.lanEnabled}
+            onChange={(e) => setCfg({ ...cfg, lanEnabled: e.target.checked })}
+          />
+          Habilitar acesso LAN
+        </label>
+        <label className="mt-3 block text-sm">
+          Porta da interface LAN (PWA)
+          <input
+            type="number"
+            className="mt-1 w-full rounded-lg border border-sg-border bg-sg-card px-3 py-2"
+            value={cfg.lanUiPort}
+            onChange={(e) => setCfg({ ...cfg, lanUiPort: Number(e.target.value) })}
+          />
+        </label>
+        {lanInfo?.uiUrls?.length ? (
+          <div className="mt-3 text-xs text-sg-muted">
+            <p className="mb-1 text-sg-text">Links para abrir no celular (mesma Wi-Fi):</p>
+            {lanInfo.uiUrls.map((url) => (
+              <p key={url} className="break-all">{url}</p>
+            ))}
+          </div>
+        ) : (
+          <p className="mt-3 text-xs text-sg-muted">
+            Nenhum IP de rede detectado ainda. Conecte o servidor em uma rede local e tente salvar.
+          </p>
+        )}
+      </div>
+
+      <div className="rounded-xl border border-sg-border bg-sg-card/70 p-4">
         <p className="text-sm font-medium text-sg-text">Atualizações</p>
         <p className="mt-1 text-xs text-sg-muted">
           O app verifica novas versões no GitHub Releases. Quando baixar, reinicie para aplicar.
@@ -135,8 +189,12 @@ export function DesktopSetupPage() {
               mode: 'standalone',
               apiPort: cfg.apiPort,
               keepApiOnExit: cfg.keepApiOnExit,
+              lanEnabled: cfg.lanEnabled,
+              lanUiPort: cfg.lanUiPort,
             })
-            setSaved('Salvo. Reinicie o app se mudou a porta.')
+            const info = await desktop.getLanInfo?.()
+            if (info) setLanInfo(info)
+            setSaved('Salvo. Reinicie o app se mudou a porta da API/LAN.')
           }}
         >
           Salvar

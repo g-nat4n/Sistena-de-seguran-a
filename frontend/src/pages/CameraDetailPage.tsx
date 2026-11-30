@@ -78,6 +78,7 @@ export function CameraDetailPage() {
                 cameraId={camera.id}
                 cameraName={camera.name}
                 connected={camera.streamState === 'CONNECTED'}
+                remoteViewerUrl={camera.remoteViewerUrl}
               />
             ) : camera.demoMediaUrl ? (
               <img

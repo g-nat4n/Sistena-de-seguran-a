@@ -25,15 +25,32 @@ public class CorsConfig {
         if (!origins.contains("null")) {
             origins.add("null");
         }
-        config.setAllowedOrigins(origins);
-        // Padrões para file:// e app desktop local
-        config.setAllowedOriginPatterns(List.of(
+
+        boolean wildcard = origins.stream().anyMatch("*"::equals);
+        List<String> patterns = List.of(
                 "http://localhost:*",
                 "http://127.0.0.1:*",
+                "http://192.168.*:*",
+                "http://10.*:*",
+                "http://172.16.*:*",
+                "http://172.17.*:*",
+                "http://172.18.*:*",
+                "http://172.19.*:*",
+                "http://172.2*:*",
+                "http://172.3*:*",
+                "http://100.*:*",
                 "app://*",
                 "file://*",
                 "null"
-        ));
+        );
+
+        if (wildcard) {
+            // Com credentials não dá para usar "*". Usamos padrões de LAN/Tailscale/desktop.
+            config.setAllowedOriginPatterns(patterns);
+        } else {
+            config.setAllowedOrigins(origins);
+            config.setAllowedOriginPatterns(patterns);
+        }
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
         config.setAllowCredentials(true);

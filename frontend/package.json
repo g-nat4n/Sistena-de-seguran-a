@@ -7,10 +7,17 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "build:electron": "tsc -b && cross-env ELECTRON=true vite build",
+    "build:android": "tsc -b && vite build && npx cap sync android",
+    "apk:debug": "npm run build:android && cd android && .\\gradlew.bat assembleDebug",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "cap:sync": "npx cap sync android",
+    "cap:open": "npx cap open android"
   },
   "dependencies": {
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/core": "^8.6.3",
+    "@capacitor/preferences": "^8.0.1",
     "axios": "^1.21.1",
     "date-fns": "^4.4.0",
     "lucide-react": "^1.72.0",
@@ -20,6 +27,7 @@
     "recharts": "^3.10.1"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.6.3",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^24.19.2",
     "@types/react": "^19.3.0",

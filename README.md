@@ -102,6 +102,12 @@ uvicorn app.main:app --host 127.0.0.1 --port 8090
 
 Guia completo: [`docs/INTELBRAS_RTSP.md`](docs/INTELBRAS_RTSP.md)
 
+Acesso remoto privado (Tailscale + MediaMTX): [`docs/ACESSO_REMOTO_INTELBRAS.md`](docs/ACESSO_REMOTO_INTELBRAS.md)
+
+Acesso local no celular (mesma rede): [`docs/PWA_REDE_LOCAL.md`](docs/PWA_REDE_LOCAL.md)
+
+APK Android: [`docs/APK_ANDROID.md`](docs/APK_ANDROID.md)
+
 Com o stream iniciado, o Vision Service detecta pessoas de forma **anônima** (YOLO) e envia alertas para a central (`simulated=false`), sem reconhecimento facial.
 
 ## Simulador Python

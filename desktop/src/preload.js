@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('smartguardDesktop', {
   checkForUpdates: () => ipcRenderer.invoke('check-for-updates'),
   installUpdate: () => ipcRenderer.invoke('install-update'),
   getUpdateStatus: () => ipcRenderer.invoke('get-update-status'),
+  getLanInfo: () => ipcRenderer.invoke('get-lan-info'),
   onConfig: (cb) => ipcRenderer.on('smartguard-config', (_e, data) => cb(data)),
   onNotificationClick: (cb) =>
     ipcRenderer.on('notification-clicked', (_e, data) => cb(data)),

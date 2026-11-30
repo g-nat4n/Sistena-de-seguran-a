@@ -60,6 +60,13 @@
           ]
         },
         {
+          "from": "../windows/dist/runtime/mediamtx",
+          "to": "runtime/mediamtx",
+          "filter": [
+            "**/*"
+          ]
+        },
+        {
           "from": "../windows",
           "to": "windows",
           "filter": [
@@ -102,6 +109,13 @@
         {
           "from": "../macos/dist/runtime/jre",
           "to": "runtime/jre",
+          "filter": [
+            "**/*"
+          ]
+        },
+        {
+          "from": "../macos/dist/runtime/mediamtx",
+          "to": "runtime/mediamtx",
           "filter": [
             "**/*"
           ]

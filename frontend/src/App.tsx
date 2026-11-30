@@ -11,9 +11,11 @@ import { HistoryPage } from './pages/HistoryPage'
 import { LoginPage } from './pages/LoginPage'
 import { MonitoringPage } from './pages/MonitoringPage'
 import { DesktopSetupPage } from './pages/DesktopSetupPage'
+import { MobileConnectPage } from './pages/MobileConnectPage'
 import { ServerStatusPage } from './pages/ServerStatusPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { SimulatorPage } from './pages/SimulatorPage'
+import { isNativeMobileShell, isRemoteSmartGuardHost } from './services/mobileServer'
 
 export default function App() {
   const isDesktop =
@@ -22,11 +24,17 @@ export default function App() {
       window.location.protocol === 'file:')
   const Router = isDesktop ? HashRouter : BrowserRouter
 
+  // No APK local, primeiro conecta no servidor Tailscale/LAN
+  if (isNativeMobileShell() && !isRemoteSmartGuardHost()) {
+    return <MobileConnectPage />
+  }
+
   return (
     <AuthProvider>
       <Router>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/conectar" element={<MobileConnectPage />} />
           <Route element={<ProtectedRoute />}>
             <Route element={<AppLayout />}>
               <Route index element={<DashboardPage />} />

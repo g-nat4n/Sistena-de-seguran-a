@@ -9,6 +9,7 @@ interface RtspLivePreviewProps {
   cameraId: number
   cameraName: string
   connected: boolean
+  remoteViewerUrl?: string | null
   className?: string
   refreshMs?: number
 }
@@ -17,6 +18,7 @@ export function RtspLivePreview({
   cameraId,
   cameraName,
   connected,
+  remoteViewerUrl,
   className = '',
   refreshMs = 450,
 }: RtspLivePreviewProps) {
@@ -81,9 +83,18 @@ export function RtspLivePreview({
     )
   }
 
+  const useRemotePlayer = Boolean(remoteViewerUrl)
+
   return (
     <div className={`relative aspect-video overflow-hidden bg-black ${className}`}>
-      {src ? (
+      {useRemotePlayer ? (
+        <iframe
+          src={remoteViewerUrl as string}
+          title={`WebRTC — ${cameraName}`}
+          className="h-full w-full border-0"
+          allow="autoplay; camera; microphone; fullscreen"
+        />
+      ) : src ? (
         <img src={src} alt={`Ao vivo — ${cameraName}`} className="h-full w-full object-contain" />
       ) : (
         <div className="flex h-full items-center justify-center text-sm text-sg-muted">
