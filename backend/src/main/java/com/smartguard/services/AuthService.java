@@ -130,7 +130,9 @@ public class AuthService {
         }
 
         String roleName = firstUser ? "ADMIN" : "OPERATOR";
-        Role role = roleRepository.findByName(roleName)
+        Role role = roleRepository.findAll().stream()
+                .filter(r -> roleName.equalsIgnoreCase(r.getName()))
+                .findFirst()
                 .orElseThrow(() -> new BusinessException("Perfil " + roleName + " não configurado"));
 
         Store store = storeRepository.findAll().stream().findFirst().orElse(null);
@@ -160,7 +162,18 @@ public class AuthService {
             auditService.record("USER_SELF_REGISTERED", email, "Cadastro público OPERATOR", ip);
         }
 
-        return login(new LoginRequest(email, request.password()), ip);
+        // Monta a sessão direto (evita reentrar no AuthenticationManager na mesma request)
+        var roles = user.getRoles().stream().map(Role::getName).collect(Collectors.toSet());
+        String token = jwtService.generateToken(user.getEmail(), roles.stream().toList());
+        auditService.record("LOGIN_SUCCESS", user.getEmail(), "Login após cadastro", ip);
+        return new LoginResponse(
+                token,
+                "Bearer",
+                user.getId(),
+                user.getName(),
+                user.getEmail(),
+                roles
+        );
     }
 
     @Transactional
@@ -174,8 +187,12 @@ public class AuthService {
                 : request.roles();
 
         Set<Role> roles = new HashSet<>();
+        var allRoles = roleRepository.findAll();
         for (String roleName : roleNames) {
-            Role role = roleRepository.findByName(roleName.toUpperCase(Locale.ROOT))
+            String wanted = roleName.toUpperCase(Locale.ROOT);
+            Role role = allRoles.stream()
+                    .filter(r -> wanted.equalsIgnoreCase(r.getName()))
+                    .findFirst()
                     .orElseThrow(() -> new BusinessException("Perfil inválido: " + roleName));
             roles.add(role);
         }

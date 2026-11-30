@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { BrowserRouter, HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { ProtectedRoute } from './components/auth/ProtectedRoute'
 import { InAppAlertToast } from './components/system/InAppAlertToast'
@@ -15,7 +16,7 @@ import { MobileConnectPage } from './pages/MobileConnectPage'
 import { ServerStatusPage } from './pages/ServerStatusPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { SimulatorPage } from './pages/SimulatorPage'
-import { isNativeMobileShell, isRemoteSmartGuardHost } from './services/mobileServer'
+import { needsMobileServerSetup } from './services/mobileServer'
 
 export default function App() {
   const isDesktop =
@@ -23,11 +24,11 @@ export default function App() {
     (Boolean((window as unknown as { smartguardDesktop?: unknown }).smartguardDesktop) ||
       window.location.protocol === 'file:')
   const Router = isDesktop ? HashRouter : BrowserRouter
+  const [needsSetup, setNeedsSetup] = useState(() => !isDesktop && needsMobileServerSetup())
 
-  // No APK local, primeiro conecta no servidor Tailscale/LAN.
-  // Nunca aplicar isso no Electron desktop.
-  if (!isDesktop && isNativeMobileShell() && !isRemoteSmartGuardHost()) {
-    return <MobileConnectPage />
+  // No APK: configura servidor e permanece DENTRO do app (sem abrir Chrome)
+  if (!isDesktop && needsSetup) {
+    return <MobileConnectPage onConnected={() => setNeedsSetup(false)} />
   }
 
   return (
@@ -35,7 +36,10 @@ export default function App() {
       <Router>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
-          <Route path="/conectar" element={<MobileConnectPage />} />
+          <Route
+            path="/conectar"
+            element={<MobileConnectPage onConnected={() => setNeedsSetup(false)} />}
+          />
           <Route element={<ProtectedRoute />}>
             <Route element={<AppLayout />}>
               <Route index element={<DashboardPage />} />

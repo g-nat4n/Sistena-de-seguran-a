@@ -5,11 +5,20 @@ const config: CapacitorConfig = {
   appName: 'SmartGuard AI',
   webDir: 'dist',
   server: {
-    androidScheme: 'https',
+    // http evita mixed-content: WebView https://localhost bloqueava chamadas http://100.x (login/cadastro)
+    androidScheme: 'http',
     cleartext: true,
+    // '*' = nunca abre Chrome; tudo fica no WebView do APK
+    allowNavigation: ['*'],
   },
   android: {
     allowMixedContent: true,
+  },
+  // HTTP nativo: bypass CORS/mixed-content do WebView (login/cadastro no APK)
+  plugins: {
+    CapacitorHttp: {
+      enabled: true,
+    },
   },
 }
 

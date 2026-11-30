@@ -1,13 +1,20 @@
 import { useState, type FormEvent } from 'react'
 import { Shield } from 'lucide-react'
+import { api } from '../services/api'
 import {
   DEFAULT_MOBILE_SERVER_URL,
   getSavedMobileServerUrl,
+  markMobileConnected,
   normalizeServerUrl,
+  resolveMobileApiBase,
   saveMobileServerUrl,
 } from '../services/mobileServer'
 
-export function MobileConnectPage() {
+type Props = {
+  onConnected?: () => void
+}
+
+export function MobileConnectPage({ onConnected }: Props) {
   const [serverUrl, setServerUrl] = useState(getSavedMobileServerUrl())
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -22,15 +29,24 @@ export function MobileConnectPage() {
     }
 
     setBusy(true)
-    saveMobileServerUrl(normalized)
+    const apiBase = resolveMobileApiBase(normalized)
 
     try {
-      const health = await fetch(`${normalized}/api/health`, { method: 'GET' })
+      const health = await fetch(`${apiBase}/health`, { method: 'GET' })
       if (!health.ok) {
         throw new Error('Servidor respondeu com erro')
       }
-      window.location.assign(normalized)
+
+      saveMobileServerUrl(normalized)
+      markMobileConnected(true)
+      api.defaults.baseURL = apiBase
+      ;(window as unknown as { __SMARTGUARD_API_BASE_URL__?: string }).__SMARTGUARD_API_BASE_URL__ = apiBase
+
+      // Sempre permanece no APK — nunca navega para URL externa (evita Chrome)
+      setBusy(false)
+      onConnected?.()
     } catch {
+      markMobileConnected(false)
       setBusy(false)
       setError(
         'Não foi possível conectar. Confira se o Tailscale está ativo e se o PC servidor está ligado com o SmartGuard aberto.',
@@ -47,8 +63,9 @@ export function MobileConnectPage() {
           </div>
           <h1 className="font-display text-2xl font-bold text-sg-text">SmartGuard AI</h1>
           <p className="mt-2 text-sm text-sg-muted">
-            Conecte no servidor da loja (mesma conta Tailscale do PC).
+            Conecte no servidor da loja (mesma conta Tailscale do PC). O app continua aberto aqui, sem ir para o Chrome.
           </p>
+          <p className="mt-1 text-xs text-sg-muted">Build 1.4.7</p>
         </div>
 
         <form onSubmit={handleConnect} className="space-y-4 rounded-2xl border border-sg-border bg-sg-card/70 p-5">

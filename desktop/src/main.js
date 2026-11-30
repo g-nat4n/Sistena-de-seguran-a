@@ -318,6 +318,21 @@ function createLanUiServer() {
 
     // Proxy /api -> backend local (evita CORS no celular/Tailscale)
     if (pathname === '/api' || pathname.startsWith('/api/')) {
+      const reqOrigin = String(req.headers.origin || req.headers.Origin || '*')
+      // Preflight do APK (Origin http://localhost) — responde aqui sem ir ao Spring
+      if (String(req.method || '').toUpperCase() === 'OPTIONS') {
+        res.writeHead(204, {
+          'Access-Control-Allow-Origin': reqOrigin,
+          'Access-Control-Allow-Credentials': 'true',
+          'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS',
+          'Access-Control-Allow-Headers': req.headers['access-control-request-headers'] || 'Content-Type, Authorization',
+          'Access-Control-Max-Age': '86400',
+          Vary: 'Origin',
+        })
+        res.end()
+        return
+      }
+
       const target = `http://127.0.0.1:${config.apiPort}${req.url || '/api'}`
       const headers = { ...req.headers, host: `127.0.0.1:${config.apiPort}` }
       // Origin remoto (Tailscale/LAN) gera 403 no CORS antigo do JAR; proxy é same-origin.
@@ -327,13 +342,23 @@ function createLanUiServer() {
       delete headers.Referer
       const proxyReq = http.request(target, { method: req.method, headers }, (proxyRes) => {
         const outHeaders = { ...proxyRes.headers }
-        outHeaders['access-control-allow-origin'] = req.headers.origin || '*'
+        // Evita cabeçalhos CORS duplicados/conflitantes do Spring
+        delete outHeaders['access-control-allow-origin']
+        delete outHeaders['access-control-allow-credentials']
+        delete outHeaders['access-control-allow-methods']
+        delete outHeaders['access-control-allow-headers']
+        outHeaders['access-control-allow-origin'] = reqOrigin
         outHeaders['access-control-allow-credentials'] = 'true'
+        outHeaders['vary'] = 'Origin'
         res.writeHead(proxyRes.statusCode || 502, outHeaders)
         proxyRes.pipe(res)
       })
       proxyReq.on('error', () => {
-        res.writeHead(502, { 'Content-Type': 'application/json' })
+        res.writeHead(502, {
+          'Content-Type': 'application/json',
+          'Access-Control-Allow-Origin': reqOrigin,
+          'Access-Control-Allow-Credentials': 'true',
+        })
         res.end(JSON.stringify({ error: 'API local indisponível' }))
       })
       req.pipe(proxyReq)

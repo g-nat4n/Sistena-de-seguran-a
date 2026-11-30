@@ -29,7 +29,11 @@ public class CorsConfig {
         boolean wildcard = origins.stream().anyMatch("*"::equals);
         List<String> patterns = List.of(
                 "http://localhost:*",
+                "https://localhost",
+                "https://localhost:*",
                 "http://127.0.0.1:*",
+                "https://127.0.0.1",
+                "https://127.0.0.1:*",
                 "http://192.168.*:*",
                 "http://10.*:*",
                 "http://172.16.*:*",
@@ -39,6 +43,8 @@ public class CorsConfig {
                 "http://172.2*:*",
                 "http://172.3*:*",
                 "http://100.*:*",
+                "capacitor://*",
+                "ionic://*",
                 "app://*",
                 "file://*",
                 "null"
