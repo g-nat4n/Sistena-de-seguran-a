@@ -24,8 +24,9 @@ export default function App() {
       window.location.protocol === 'file:')
   const Router = isDesktop ? HashRouter : BrowserRouter
 
-  // No APK local, primeiro conecta no servidor Tailscale/LAN
-  if (isNativeMobileShell() && !isRemoteSmartGuardHost()) {
+  // No APK local, primeiro conecta no servidor Tailscale/LAN.
+  // Nunca aplicar isso no Electron desktop.
+  if (!isDesktop && isNativeMobileShell() && !isRemoteSmartGuardHost()) {
     return <MobileConnectPage />
   }
 

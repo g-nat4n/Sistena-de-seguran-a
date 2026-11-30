@@ -3,8 +3,9 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 
-# Frontend → renderer
+# Frontend → renderer (paths relativos para Electron; evita tela branca)
 (cd "$ROOT/frontend" && npm ci && npm run build)
+grep -q './assets/' "$ROOT/frontend/dist/index.html"
 rm -rf "$ROOT/desktop/renderer"
 cp -R "$ROOT/frontend/dist" "$ROOT/desktop/renderer"
 

@@ -5,8 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && cross-env ELECTRON=true vite build",
     "build:electron": "tsc -b && cross-env ELECTRON=true vite build",
+    "build:web": "tsc -b && vite build",
     "build:android": "tsc -b && vite build && npx cap sync android",
     "apk:debug": "npm run build:android && cd android && .\\gradlew.bat assembleDebug",
     "lint": "oxlint",
