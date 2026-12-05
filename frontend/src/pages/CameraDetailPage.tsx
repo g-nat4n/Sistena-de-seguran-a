@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom'
 import { DeviceCameraPanel } from '../components/cameras/DeviceCameraPanel'
 import { RtspConfigPanel } from '../components/cameras/RtspConfigPanel'
 import { RtspLivePreview } from '../components/cameras/RtspLivePreview'
+import { ZoneEditorPanel } from '../components/cameras/ZoneEditorPanel'
 import { Badge } from '../components/ui/Badge'
 import { ErrorState } from '../components/ui/ErrorState'
 import { LoadingState } from '../components/ui/LoadingState'
@@ -110,6 +111,15 @@ export function CameraDetailPage() {
           </aside>
         </div>
       )}
+
+      {!useDevice ? (
+        <div className="mt-4">
+          <ZoneEditorPanel
+            cameraId={camera.id}
+            connected={camera.streamState === 'CONNECTED' || Boolean(camera.rtspConfigured)}
+          />
+        </div>
+      ) : null}
     </div>
   )
 }

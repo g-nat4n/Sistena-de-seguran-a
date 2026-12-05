@@ -9,8 +9,9 @@ SERVICE_TOKEN = os.getenv("VISION_SERVICE_TOKEN", "smartguard-vision-dev-token")
 BACKEND_BASE_URL = os.getenv("SMARTGUARD_API_URL", "http://localhost:8080/api")
 PUBLIC_BASE_URL = os.getenv("VISION_PUBLIC_BASE_URL", "http://127.0.0.1:8090")
 
-OPEN_TIMEOUT_SECONDS = float(os.getenv("RTSP_OPEN_TIMEOUT_SECONDS", "10"))
-READ_TIMEOUT_SECONDS = float(os.getenv("RTSP_READ_TIMEOUT_SECONDS", "6"))
+# Timeouts curtos: evita a API/Electron abortarem com "Sem conexão / Tailscale"
+OPEN_TIMEOUT_SECONDS = float(os.getenv("RTSP_OPEN_TIMEOUT_SECONDS", "8"))
+READ_TIMEOUT_SECONDS = float(os.getenv("RTSP_READ_TIMEOUT_SECONDS", "5"))
 HEARTBEAT_SECONDS = float(os.getenv("RTSP_HEARTBEAT_SECONDS", "5"))
 RECONNECT_DELAY_SECONDS = float(os.getenv("RTSP_RECONNECT_DELAY_SECONDS", "3"))
 
@@ -33,7 +34,17 @@ CONCEALMENT_MIN_SCORE = float(os.getenv("CONCEALMENT_MIN_SCORE", "0.65"))
 CONCEALMENT_KEYPOINT_CONF = float(os.getenv("CONCEALMENT_KEYPOINT_CONF", "0.40"))
 # Presença estável ajuda a validar a detecção em campo
 PERSON_ALERT_ENABLED = os.getenv("PERSON_ALERT_ENABLED", "true").lower() in {"1", "true", "yes"}
-MIN_ALERT_CONFIDENCE = float(os.getenv("MIN_ALERT_CONFIDENCE", "0.50"))
+# Mais alto = menos alerta (mais assertivo / menos falso positivo)
+MIN_ALERT_CONFIDENCE = float(os.getenv("MIN_ALERT_CONFIDENCE", "0.58"))
+
+# Catálogo estendido
+PASSING_MIN_DISPLACEMENT_PX = float(os.getenv("PASSING_MIN_DISPLACEMENT_PX", "120"))
+PASSING_MIN_PATH_PX = float(os.getenv("PASSING_MIN_PATH_PX", "80"))
+RAPID_PATH_PX = float(os.getenv("RAPID_PATH_PX", "220"))
+CROUCH_MIN_FRAMES = int(os.getenv("CROUCH_MIN_FRAMES", "4"))
+CARRYING_MIN_FRAMES = int(os.getenv("CARRYING_MIN_FRAMES", "6"))
+CARRYING_MIN_SCORE = float(os.getenv("CARRYING_MIN_SCORE", "0.60"))
+PICKUP_MIN_FRAMES = int(os.getenv("PICKUP_MIN_FRAMES", "4"))
 
 EVIDENCE_DIR = os.getenv(
     "EVIDENCE_DIR",

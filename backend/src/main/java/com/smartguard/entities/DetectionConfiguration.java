@@ -56,6 +56,9 @@ public class DetectionConfiguration {
     @Column(length = 500)
     private String notes;
 
+    @Column(name = "params_json", columnDefinition = "TEXT")
+    private String paramsJson;
+
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 

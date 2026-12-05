@@ -1,5 +1,7 @@
 import { api } from './api'
 
+import type { BehaviorRule, BehaviorRulePayload } from '../types/behaviorRules'
+
 export interface DetectionConfigItem {
   id: number
   alertType: string
@@ -8,6 +10,7 @@ export interface DetectionConfigItem {
   enabled: boolean
   monitoringArea: string
   notes: string
+  paramsJson?: string | null
 }
 
 export interface StoreSettings {
@@ -81,4 +84,83 @@ export async function saveNotificationSettings(
 export async function testNotificationSettings(): Promise<string[]> {
   const { data } = await api.post<{ ok: boolean; results: string[] }>('/settings/notifications/test')
   return data.results ?? []
+}
+
+export async function updateDetectionConfig(
+  id: number,
+  payload: {
+    defaultPriority: string
+    enabled: boolean
+    monitoringArea?: string
+    notes?: string
+    paramsJson?: string | null
+  },
+): Promise<DetectionConfigItem> {
+  const { data } = await api.put<DetectionConfigItem>(`/settings/detection/${id}`, payload)
+  return data
+}
+
+export async function fetchBehaviorRules(): Promise<BehaviorRule[]> {
+  const { data } = await api.get<BehaviorRule[]>('/settings/behavior-rules')
+  return data
+}
+
+export async function createBehaviorRule(payload: BehaviorRulePayload): Promise<BehaviorRule> {
+  const { data } = await api.post<BehaviorRule>('/settings/behavior-rules', payload)
+  return data
+}
+
+export async function updateBehaviorRule(
+  id: number,
+  payload: BehaviorRulePayload,
+): Promise<BehaviorRule> {
+  const { data } = await api.put<BehaviorRule>(`/settings/behavior-rules/${id}`, payload)
+  return data
+}
+
+export async function deleteBehaviorRule(id: number): Promise<void> {
+  await api.delete(`/settings/behavior-rules/${id}`)
+}
+
+export interface TrainingSample {
+  id: number
+  alertType: string
+  alertTypeLabel: string
+  label: string
+  verdict: string
+  mediaUrl: string
+  cameraId: number | null
+  cameraName: string | null
+  notes: string | null
+  createdAt: string
+}
+
+export async function fetchTrainingSamples(): Promise<TrainingSample[]> {
+  const { data } = await api.get<TrainingSample[]>('/settings/training-samples')
+  return data
+}
+
+export async function uploadTrainingSample(payload: {
+  file: File
+  alertType: string
+  verdict: 'POSITIVE' | 'NEGATIVE'
+  label?: string
+  cameraId?: number
+  notes?: string
+}): Promise<TrainingSample> {
+  const form = new FormData()
+  form.append('file', payload.file)
+  form.append('alertType', payload.alertType)
+  form.append('verdict', payload.verdict)
+  if (payload.label) form.append('label', payload.label)
+  if (payload.cameraId != null) form.append('cameraId', String(payload.cameraId))
+  if (payload.notes) form.append('notes', payload.notes)
+  const { data } = await api.post<TrainingSample>('/settings/training-samples', form, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  })
+  return data
+}
+
+export async function deleteTrainingSample(id: number): Promise<void> {
+  await api.delete(`/settings/training-samples/${id}`)
 }

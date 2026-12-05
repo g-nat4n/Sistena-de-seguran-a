@@ -137,6 +137,58 @@ export function AlertDetailPanel({ alert, onUpdated, onClose, onDeleted }: Alert
                 <button
                   type="button"
                   disabled={saving || deleting}
+                  onClick={() => {
+                    void (async () => {
+                      setSaving(true)
+                      setError(null)
+                      try {
+                        const updated = await updateAlertStatus(
+                          alert.id,
+                          'CONFIRMED',
+                          notes || 'Confirmado — útil para treino da IA.',
+                        )
+                        setStatus('CONFIRMED')
+                        onUpdated(updated)
+                      } catch (err) {
+                        setError(err instanceof Error ? err.message : 'Falha ao confirmar')
+                      } finally {
+                        setSaving(false)
+                      }
+                    })()
+                  }}
+                  className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
+                >
+                  Confirmar (treino+)
+                </button>
+                <button
+                  type="button"
+                  disabled={saving || deleting}
+                  onClick={() => {
+                    void (async () => {
+                      setSaving(true)
+                      setError(null)
+                      try {
+                        const updated = await updateAlertStatus(
+                          alert.id,
+                          'DISCARDED',
+                          notes || 'Falso positivo — feedback para treino da IA.',
+                        )
+                        setStatus('DISCARDED')
+                        onUpdated(updated)
+                      } catch (err) {
+                        setError(err instanceof Error ? err.message : 'Falha ao marcar falso positivo')
+                      } finally {
+                        setSaving(false)
+                      }
+                    })()
+                  }}
+                  className="rounded-lg border border-sg-amber/50 bg-sg-amber/10 px-4 py-2 text-sm text-sg-amber disabled:opacity-60"
+                >
+                  Falso positivo
+                </button>
+                <button
+                  type="button"
+                  disabled={saving || deleting}
                   onClick={() => void handleSave()}
                   className="rounded-lg bg-sg-blue px-4 py-2 text-sm font-medium text-white transition hover:bg-sg-blue/90 disabled:opacity-60"
                 >

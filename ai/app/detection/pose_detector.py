@@ -20,6 +20,8 @@ logger = logging.getLogger("smartguard.pose")
 NOSE, L_SHOULDER, R_SHOULDER = 0, 5, 6
 L_ELBOW, R_ELBOW, L_WRIST, R_WRIST = 7, 8, 9, 10
 L_HIP, R_HIP = 11, 12
+L_KNEE, R_KNEE = 13, 14
+L_ANKLE, R_ANKLE = 15, 16
 
 
 @dataclass

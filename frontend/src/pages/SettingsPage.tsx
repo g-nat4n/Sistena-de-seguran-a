@@ -9,11 +9,14 @@ import {
   fetchRegistrationOpen,
   fetchStoreSettings,
   setRegistrationOpen,
+  updateDetectionConfig,
   type StoreSettings,
 } from '../services/settingsService'
 import type { AuthUser } from '../types/auth'
+import { BehaviorRulesPanel } from '../components/settings/BehaviorRulesPanel'
 import { NotificationSettingsPanel } from '../components/settings/NotificationSettingsPanel'
-import { priorityLabel } from '../utils/labels'
+import { TrainingUploadPanel } from '../components/settings/TrainingUploadPanel'
+import { ALERT_PRIORITY_OPTIONS, priorityLabel } from '../utils/labels'
 
 export function SettingsPage() {
   const { hasRole } = useAuth()
@@ -25,6 +28,7 @@ export function SettingsPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [savingReg, setSavingReg] = useState(false)
+  const [savingDetectionId, setSavingDetectionId] = useState<number | null>(null)
 
   useEffect(() => {
     async function load() {
@@ -134,9 +138,10 @@ export function SettingsPage() {
       {isAdmin ? <NotificationSettingsPanel /> : null}
 
       <section className="mt-4 rounded-xl border border-sg-border bg-sg-card/90 p-4">
-        <h2 className="font-display text-lg font-semibold">Áreas / prioridades de monitoramento</h2>
+        <h2 className="font-display text-lg font-semibold">Catálogo de comportamentos</h2>
         <p className="mt-1 text-xs text-sg-muted">
-          Configurações comportamentais. Sem biometria e sem declaração automática de crime.
+          Ative/desative tipos e ajuste prioridade. O Vision respeita isso em ~20s. Sem biometria e sem declaração
+          automática de crime.
         </p>
         <div className="mt-3 overflow-x-auto">
           <table className="min-w-full text-left text-sm">
@@ -145,26 +150,127 @@ export function SettingsPage() {
                 <th className="px-3 py-2">Tipo</th>
                 <th className="px-3 py-2">Prioridade</th>
                 <th className="px-3 py-2">Área</th>
-                <th className="px-3 py-2">Status</th>
+                <th className="px-3 py-2">Ativo</th>
+                <th className="px-3 py-2" />
               </tr>
             </thead>
             <tbody>
               {settings.detectionConfigs.map((cfg) => (
                 <tr key={cfg.id} className="border-b border-sg-border/70">
                   <td className="px-3 py-3">{cfg.alertTypeLabel}</td>
-                  <td className="px-3 py-3">{priorityLabel(cfg.defaultPriority)}</td>
-                  <td className="px-3 py-3 text-sg-muted">{cfg.monitoringArea}</td>
                   <td className="px-3 py-3">
-                    <Badge tone={cfg.enabled ? 'green' : 'neutral'}>
-                      {cfg.enabled ? 'Ativo' : 'Inativo'}
-                    </Badge>
+                    <select
+                      value={cfg.defaultPriority}
+                      onChange={(e) =>
+                        setSettings((prev) =>
+                          prev
+                            ? {
+                                ...prev,
+                                detectionConfigs: prev.detectionConfigs.map((item) =>
+                                  item.id === cfg.id
+                                    ? { ...item, defaultPriority: e.target.value }
+                                    : item,
+                                ),
+                              }
+                            : prev,
+                        )
+                      }
+                      className="rounded border border-sg-border bg-sg-bg px-2 py-1 text-xs"
+                    >
+                      {ALERT_PRIORITY_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                  <td className="px-3 py-3">
+                    <input
+                      value={cfg.monitoringArea ?? ''}
+                      onChange={(e) =>
+                        setSettings((prev) =>
+                          prev
+                            ? {
+                                ...prev,
+                                detectionConfigs: prev.detectionConfigs.map((item) =>
+                                  item.id === cfg.id
+                                    ? { ...item, monitoringArea: e.target.value }
+                                    : item,
+                                ),
+                              }
+                            : prev,
+                        )
+                      }
+                      className="w-40 rounded border border-sg-border bg-sg-bg px-2 py-1 text-xs"
+                    />
+                  </td>
+                  <td className="px-3 py-3">
+                    <input
+                      type="checkbox"
+                      checked={cfg.enabled}
+                      onChange={(e) =>
+                        setSettings((prev) =>
+                          prev
+                            ? {
+                                ...prev,
+                                detectionConfigs: prev.detectionConfigs.map((item) =>
+                                  item.id === cfg.id ? { ...item, enabled: e.target.checked } : item,
+                                ),
+                              }
+                            : prev,
+                        )
+                      }
+                    />
+                  </td>
+                  <td className="px-3 py-3">
+                    <button
+                      type="button"
+                      disabled={savingDetectionId === cfg.id}
+                      onClick={() => {
+                        void (async () => {
+                          setSavingDetectionId(cfg.id)
+                          try {
+                            const saved = await updateDetectionConfig(cfg.id, {
+                              defaultPriority: cfg.defaultPriority,
+                              enabled: cfg.enabled,
+                              monitoringArea: cfg.monitoringArea,
+                              notes: cfg.notes,
+                              paramsJson: cfg.paramsJson,
+                            })
+                            setSettings((prev) =>
+                              prev
+                                ? {
+                                    ...prev,
+                                    detectionConfigs: prev.detectionConfigs.map((item) =>
+                                      item.id === cfg.id ? saved : item,
+                                    ),
+                                  }
+                                : prev,
+                            )
+                          } catch (err) {
+                            setError(err instanceof Error ? err.message : 'Falha ao salvar detecção')
+                          } finally {
+                            setSavingDetectionId(null)
+                          }
+                        })()
+                      }}
+                      className="rounded-lg border border-sg-border px-2 py-1 text-xs text-sg-muted hover:text-sg-text disabled:opacity-60"
+                    >
+                      {savingDetectionId === cfg.id ? '…' : 'Salvar'}
+                    </button>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+        <p className="mt-2 text-[11px] text-sg-muted">
+          Prioridade padrão da tabela: {priorityLabel('MEDIUM')} — ajuste por tipo conforme a loja.
+        </p>
       </section>
+
+      <BehaviorRulesPanel />
+      <TrainingUploadPanel />
     </div>
   )
 }

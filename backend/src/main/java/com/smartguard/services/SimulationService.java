@@ -181,11 +181,7 @@ public class SimulationService {
     }
 
     private AlertPriority defaultPriority(AlertType type) {
-        return switch (type) {
-            case RESTRICTED_AREA_ENTRY -> AlertPriority.CRITICAL;
-            case POSSIBLE_CONCEALMENT, AFTER_HOURS_MOVEMENT -> AlertPriority.HIGH;
-            case SUSPICIOUS_MOVEMENT, UNUSUAL_DWELL -> AlertPriority.MEDIUM;
-        };
+        return SettingsService.defaultPriority(type);
     }
 
     private String defaultDescription(AlertType type, Camera camera) {

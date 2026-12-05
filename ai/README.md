@@ -7,9 +7,12 @@ Este módulo é **independente** do backend Java e do frontend React.
 - **Fase A:** FastAPI para testar/iniciar/parar RTSP Intelbras
 - **Fase B:** detecção anônima de pessoas (YOLO/HOG) + tracking + ingestão
 - **Fase C:** YOLO-Pose — loitering e possível ocultação (sem declarar crime)
+- **Fase D:** catálogo de comportamentos + zonas/linhas (`ai/data/zones/{cameraId}.json`)
 - Simulador de eventos comportamentais
 - Protótipo de movimento (webcam local)
-- Áreas restritas (zonas) e ByteTrack avançado: próxima fase
+- UI para desenhar zonas e feedback de treino: próxima fase
+
+Catálogo: `docs/BEHAVIOR_CATALOG.md`
 
 ## O que este módulo NÃO faz
 

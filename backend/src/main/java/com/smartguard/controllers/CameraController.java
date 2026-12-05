@@ -3,9 +3,12 @@ package com.smartguard.controllers;
 import com.smartguard.dto.camera.CameraRequest;
 import com.smartguard.dto.camera.CameraResponse;
 import com.smartguard.dto.camera.CameraRtspConfigRequest;
+import com.smartguard.dto.camera.CameraZonesRequest;
+import com.smartguard.dto.camera.CameraZonesResponse;
 import com.smartguard.dto.camera.StreamActionResponse;
 import com.smartguard.services.CameraRtspService;
 import com.smartguard.services.CameraService;
+import com.smartguard.services.CameraZoneService;
 import jakarta.validation.Valid;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -28,6 +31,7 @@ public class CameraController {
 
     private final CameraService cameraService;
     private final CameraRtspService cameraRtspService;
+    private final CameraZoneService cameraZoneService;
 
     @GetMapping
     public List<CameraResponse> list() {
@@ -72,6 +76,21 @@ public class CameraController {
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'OPERATOR')")
     public StreamActionResponse testRtsp(@PathVariable Long id) {
         return cameraRtspService.testConnection(id);
+    }
+
+    @GetMapping("/{id}/zones")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'OPERATOR')")
+    public CameraZonesResponse getZones(@PathVariable Long id) {
+        return cameraZoneService.get(id);
+    }
+
+    @PutMapping("/{id}/zones")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    public CameraZonesResponse saveZones(
+            @PathVariable Long id,
+            @Valid @RequestBody CameraZonesRequest request
+    ) {
+        return cameraZoneService.save(id, request);
     }
 
     @PostMapping("/{id}/stream/start")

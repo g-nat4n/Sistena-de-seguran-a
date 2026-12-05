@@ -56,11 +56,20 @@ export function formatDateTime(iso: string): string {
 }
 
 export const ALERT_TYPE_OPTIONS = [
+  { value: 'PERSON_PASSING', label: 'Pessoa passando' },
   { value: 'POSSIBLE_CONCEALMENT', label: 'Possível ocultação de mercadoria' },
   { value: 'SUSPICIOUS_MOVEMENT', label: 'Movimentação suspeita' },
   { value: 'RESTRICTED_AREA_ENTRY', label: 'Entrada em área restrita' },
   { value: 'UNUSUAL_DWELL', label: 'Permanência incomum' },
   { value: 'AFTER_HOURS_MOVEMENT', label: 'Movimentação fora do horário' },
+  { value: 'POSSIBLE_CARRYING', label: 'Possível carregamento de objeto' },
+  { value: 'LINE_CROSSING', label: 'Passagem de limite' },
+  { value: 'POSSIBLE_PICKUP', label: 'Possível retirada de item' },
+  { value: 'POSSIBLE_CROUCH', label: 'Agachar / ajoelhar' },
+  { value: 'RAPID_MOVEMENT', label: 'Movimento brusco / corrida' },
+  { value: 'GROUP_LOITERING', label: 'Grupo parado' },
+  { value: 'ABANDONED_OBJECT', label: 'Objeto abandonado' },
+  { value: 'CUSTOM_BEHAVIOR', label: 'Comportamento personalizado' },
 ]
 
 export const ALERT_STATUS_OPTIONS = [

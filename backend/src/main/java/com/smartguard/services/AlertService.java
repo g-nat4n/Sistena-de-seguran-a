@@ -6,12 +6,15 @@ import com.smartguard.dto.alert.OccurrenceHistoryResponse;
 import com.smartguard.dto.alert.UpdateAlertStatusRequest;
 import com.smartguard.entities.Alert;
 import com.smartguard.entities.AlertEvidence;
+import com.smartguard.entities.AlertFeedback;
 import com.smartguard.entities.OccurrenceHistory;
 import com.smartguard.entities.enums.AlertPriority;
 import com.smartguard.entities.enums.AlertStatus;
 import com.smartguard.entities.enums.AlertType;
+import com.smartguard.entities.enums.FeedbackVerdict;
 import com.smartguard.exceptions.ResourceNotFoundException;
 import com.smartguard.repositories.AlertEvidenceRepository;
+import com.smartguard.repositories.AlertFeedbackRepository;
 import com.smartguard.repositories.AlertRepository;
 import com.smartguard.repositories.AlertSpecifications;
 import com.smartguard.repositories.OccurrenceHistoryRepository;
@@ -29,6 +32,7 @@ public class AlertService {
     private final AlertRepository alertRepository;
     private final AlertEvidenceRepository alertEvidenceRepository;
     private final OccurrenceHistoryRepository occurrenceHistoryRepository;
+    private final AlertFeedbackRepository alertFeedbackRepository;
     private final AlertLabelMapper alertLabelMapper;
 
     @Transactional(readOnly = true)
@@ -76,15 +80,35 @@ public class AlertService {
 
         alert.setStatus(request.status());
 
+        String notes = request.notes() == null || request.notes().isBlank()
+                ? "Status atualizado pela central de alertas."
+                : request.notes().trim();
+
         OccurrenceHistory history = OccurrenceHistory.builder()
                 .alert(alert)
                 .previousStatus(previous)
                 .newStatus(request.status())
-                .notes(request.notes() == null || request.notes().isBlank()
-                        ? "Status atualizado pela central de alertas."
-                        : request.notes().trim())
+                .notes(notes)
                 .build();
         occurrenceHistoryRepository.save(history);
+
+        if (request.status() == AlertStatus.CONFIRMED || request.status() == AlertStatus.DISCARDED) {
+            FeedbackVerdict verdict = request.status() == AlertStatus.CONFIRMED
+                    ? FeedbackVerdict.CONFIRMED
+                    : FeedbackVerdict.FALSE_POSITIVE;
+            String evidenceUrl = alertEvidenceRepository.findByAlertId(alert.getId()).stream()
+                    .map(AlertEvidence::getMediaUrl)
+                    .findFirst()
+                    .orElse(null);
+            alertFeedbackRepository.save(AlertFeedback.builder()
+                    .alert(alert)
+                    .cameraId(alert.getCamera() == null ? null : alert.getCamera().getId())
+                    .alertType(alert.getType())
+                    .verdict(verdict)
+                    .notes(notes)
+                    .evidenceUrl(evidenceUrl)
+                    .build());
+        }
 
         return toResponse(alert, true);
     }

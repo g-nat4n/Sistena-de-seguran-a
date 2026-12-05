@@ -62,7 +62,7 @@ public class VisionServiceClient {
             byte[] json = objectMapper.writeValueAsBytes(body);
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(baseUrl + path))
-                    .timeout(Duration.ofSeconds(45))
+                    .timeout(Duration.ofSeconds(90))
                     .header("Content-Type", "application/json")
                     .header("X-Service-Token", serviceToken)
                     .POST(HttpRequest.BodyPublishers.ofByteArray(json))

@@ -30,6 +30,17 @@ class Track:
     concealment_alerted: bool = False
     concealment_streak: int = 0
     movement_alerted: bool = False
+    passing_alerted: bool = False
+    carrying_alerted: bool = False
+    carrying_streak: int = 0
+    pickup_alerted: bool = False
+    pickup_streak: int = 0
+    crouch_alerted: bool = False
+    crouch_streak: int = 0
+    rapid_alerted: bool = False
+    line_alerted: set[str] = field(default_factory=set)
+    restricted_alerted: set[str] = field(default_factory=set)
+    prev_norm_centroid: tuple[float, float] | None = None
 
     @property
     def age_seconds(self) -> float:

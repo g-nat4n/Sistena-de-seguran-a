@@ -561,11 +561,26 @@ function fetchInternalRemoteConfig(token) {
 function writeMediaMtxConfig(remoteConfig) {
   const streamLines = (remoteConfig.streams || []).map((it) => {
     const key = String(it.streamPath || '')
-    return `  '${escapeYamlSingle(key)}':\n    source: '${escapeYamlSingle(it.rtspUrl)}'`
+    return [
+      `  '${escapeYamlSingle(key)}':`,
+      `    source: '${escapeYamlSingle(it.rtspUrl)}'`,
+      '    rtspTransport: tcp',
+      '    sourceOnDemand: yes',
+    ].join('\n')
   })
+  const extraHosts = ['127.0.0.1']
+  try {
+    const ips = localIPv4s()
+    for (const ip of ips) {
+      if (ip && !extraHosts.includes(ip)) extraHosts.push(ip)
+    }
+  } catch (_) {
+    // ignore
+  }
   const yml = [
     'logLevel: warn',
-    'api: no',
+    'api: yes',
+    'apiAddress: :9997',
     'rtsp: yes',
     'webrtc: yes',
     'webrtcAddress: :8889',
@@ -573,12 +588,31 @@ function writeMediaMtxConfig(remoteConfig) {
     'webrtcLocalUDPAddress: :8189',
     'webrtcIPsFromInterfaces: yes',
     'webrtcAdditionalHosts:',
-    '  - 127.0.0.1',
+    ...extraHosts.map((h) => `  - ${h}`),
     'paths:',
     ...(streamLines.length ? streamLines : ["  'placeholder':", '    source: publisher']),
     '',
   ].join('\n')
-  fs.writeFileSync(mediamtxConfigPath(), yml, 'utf8')
+  const cfgPath = mediamtxConfigPath()
+  const previous = fs.existsSync(cfgPath) ? fs.readFileSync(cfgPath, 'utf8') : ''
+  fs.writeFileSync(cfgPath, yml, 'utf8')
+  return previous !== yml
+}
+
+function stopMediaMtxProcess() {
+  try {
+    if (localMediaMtxProcess && !localMediaMtxProcess.killed) {
+      localMediaMtxProcess.kill()
+    }
+  } catch (_) {
+    // ignore
+  }
+  localMediaMtxProcess = null
+  if (isWin()) {
+    spawnSync('taskkill', ['/F', '/IM', 'mediamtx.exe'], { encoding: 'utf8', windowsHide: true })
+  } else {
+    spawnSync('pkill', ['-f', 'mediamtx'], { encoding: 'utf8' })
+  }
 }
 
 async function ensureMediaMtx() {
@@ -599,11 +633,18 @@ async function ensureMediaMtx() {
   }
 
   const bin = await ensureMediaMtxBinary(logFile)
-  writeMediaMtxConfig(remoteCfg)
+  const configChanged = writeMediaMtxConfig(remoteCfg)
+  const alreadyUp = await mediaMtxHealthCheck()
 
-  if (await mediaMtxHealthCheck()) {
+  // Se a câmera foi configurada depois, o YAML muda e o MediaMTX precisa reiniciar
+  if (alreadyUp && !configChanged) {
     sendSplash('splash-status', 'Gateway remoto já está no ar')
     return true
+  }
+  if (alreadyUp && configChanged) {
+    appendLog(logFile, 'Config MediaMTX mudou — reiniciando para aplicar paths das câmeras\n')
+    stopMediaMtxProcess()
+    await new Promise((r) => setTimeout(r, 800))
   }
 
   sendSplash('splash-status', 'Iniciando gateway remoto (MediaMTX)…')
@@ -867,6 +908,12 @@ async function ensureLocalStack() {
 
   await ensureVision()
   await ensureMediaMtx()
+  // Atualiza paths do MediaMTX quando o usuário configura RTSP depois do boot
+  if (!global.__smartguardMediaMtxRefresh) {
+    global.__smartguardMediaMtxRefresh = setInterval(() => {
+      void ensureMediaMtx().catch(() => undefined)
+    }, 20000)
+  }
   return true
 }
 function resolveRendererIndex() {

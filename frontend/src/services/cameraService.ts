@@ -1,5 +1,6 @@
 import { api } from './api'
 import type { Camera, CameraFormData, CameraRtspConfig, StreamActionResult } from '../types/camera'
+import type { CameraZonesPayload, CameraZonesResponse } from '../types/zones'
 
 export async function fetchCameras(): Promise<Camera[]> {
   const { data } = await api.get<Camera[]>('/cameras')
@@ -42,5 +43,20 @@ export async function startCameraStream(id: number): Promise<StreamActionResult>
 
 export async function stopCameraStream(id: number): Promise<StreamActionResult> {
   const { data } = await api.post<StreamActionResult>(`/cameras/${id}/stream/stop`)
+  return data
+}
+
+export async function fetchCameraZones(id: number): Promise<CameraZonesResponse> {
+  const { data } = await api.get<CameraZonesResponse>(`/cameras/${id}/zones`)
+  return data
+}
+
+export async function saveCameraZones(
+  id: number,
+  payload: CameraZonesPayload,
+): Promise<CameraZonesResponse> {
+  const { data } = await api.put<CameraZonesResponse>(`/cameras/${id}/zones`, {
+    zonesJson: JSON.stringify(payload),
+  })
   return data
 }

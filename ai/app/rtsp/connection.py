@@ -65,17 +65,19 @@ def open_rtsp_capture(
     rtsp_url: str,
     open_timeout: float = 8.0,
     preferred_transport: str | None = None,
+    allow_udp_fallback: bool = False,
 ) -> tuple[cv2.VideoCapture | None, str | None, str]:
-    """Abre VideoCapture tentando TCP e, se falhar, UDP.
+    """Abre VideoCapture (TCP primeiro; UDP só se pedido).
 
     Retorna (capture|None, transport_usado|None, mensagem_erro).
     """
     transports: list[str] = []
     if preferred_transport in {"tcp", "udp"}:
         transports.append(preferred_transport)
-    for candidate in ("tcp", "udp"):
-        if candidate not in transports:
-            transports.append(candidate)
+    if "tcp" not in transports:
+        transports.append("tcp")
+    if allow_udp_fallback and "udp" not in transports:
+        transports.append("udp")
 
     last_error = "Não foi possível abrir o RTSP."
     for transport in transports:
@@ -95,7 +97,7 @@ def probe_rtsp(
     rtsp_url: str,
     open_timeout: float = 8.0,
     read_timeout: float = 5.0,
-    retries: int = 2,
+    retries: int = 1,
 ) -> RtspProbeResult:
     """Tenta abrir o RTSP e ler 1 frame. Não imprime a URL com senha."""
     host, port = _parse_host_port(rtsp_url)
@@ -106,13 +108,20 @@ def probe_rtsp(
 
     last_message = "Não foi possível abrir o RTSP."
     for attempt in range(max(1, retries)):
-        capture, transport, open_error = open_rtsp_capture(rtsp_url, open_timeout)
+        # Sem UDP no probe: em Wi‑Fi instável o fallback só dobra o tempo e estoura o timeout da API.
+        capture, transport, open_error = open_rtsp_capture(
+            rtsp_url,
+            open_timeout,
+            allow_udp_fallback=False,
+        )
         if capture is None:
             last_message = (
                 open_error
-                + " Confira IP, porta, path, usuário e senha e se a câmera está na mesma rede."
+                + " A porta RTSP responde, mas a câmera não entregou o stream a tempo. "
+                "Tente substream (subtype=1), cabo de rede ou Wi‑Fi mais estável. "
+                "Confira também path, usuário e senha."
             )
-            time.sleep(0.6 * (attempt + 1))
+            time.sleep(0.4 * (attempt + 1))
             continue
 
         deadline = time.time() + max(1.0, read_timeout)

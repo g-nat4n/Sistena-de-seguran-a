@@ -12,6 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from app.config import DETECTION_ENABLED, EVIDENCE_DIR, LOITERING_SECONDS
+from app.detection.behavior_catalog import catalog_as_dicts, catalog_codes
 from app.rtsp.stream_manager import stream_manager
 from app.security import require_service_token
 
@@ -19,9 +20,10 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 
 app = FastAPI(
     title="SmartGuard Vision Service",
-    version="0.4.0",
+    version="0.5.0",
     description=(
-        "RTSP + YOLO-Pose: loitering e possível ocultação anônimos. "
+        "RTSP + YOLO-Pose: catálogo de comportamentos anônimos "
+        "(passagem, permanência, ocultação, limite, retirada, etc.). "
         "Sem reconhecimento facial. Não declara furto automaticamente."
     ),
 )
@@ -61,13 +63,15 @@ def health() -> dict:
     return {
         "status": "UP",
         "service": "smartguard-vision",
-        "phase": "C-behavior+preview",
+        "phase": "D-behavior-catalog",
         "detectionEnabled": DETECTION_ENABLED,
         "loiteringSeconds": LOITERING_SECONDS,
-        "behaviors": ["UNUSUAL_DWELL", "POSSIBLE_CONCEALMENT", "SUSPICIOUS_MOVEMENT"],
+        "behaviors": catalog_codes(),
+        "behaviorCatalog": catalog_as_dicts(),
         "facialRecognition": False,
         "declaresCrime": False,
         "livePreview": True,
+        "zonesDir": "ai/data/zones/{cameraId}.json",
     }
 
 

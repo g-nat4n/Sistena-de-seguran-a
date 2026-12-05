@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { DeviceCameraPanel } from '../components/cameras/DeviceCameraPanel'
 
 type Cfg = {
   mode: string
@@ -69,19 +70,30 @@ export function DesktopSetupPage() {
     desktop?.getLanInfo?.().then(setLanInfo).catch(() => undefined)
   }, [desktop])
 
+  useEffect(() => {
+    if (window.location.hash === '#webcam') {
+      window.setTimeout(() => {
+        document.getElementById('webcam')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      }, 120)
+    }
+  }, [])
+
   if (!desktop) {
     return (
-      <div className="space-y-2">
-        <h1 className="font-display text-2xl font-bold">Instalação local</h1>
+      <div className="mx-auto max-w-3xl space-y-4">
+        <h1 className="font-display text-2xl font-bold">Este computador</h1>
         <p className="text-sm text-sg-muted">
-          Esta tela é do aplicativo Windows. Cada instalação mantém banco e logins próprios.
+          Configuração avançada do app Windows fica no Electron. A webcam de teste deste dispositivo está abaixo.
         </p>
+        <div id="webcam">
+          <DeviceCameraPanel />
+        </div>
       </div>
     )
   }
 
   return (
-    <div className="mx-auto max-w-xl space-y-4">
+    <div className="mx-auto max-w-3xl space-y-4">
       <h1 className="font-display text-2xl font-bold">Este computador</h1>
       <p className="text-sm text-sg-muted">
         Cada pasta/instalação do SmartGuard tem <strong>banco e usuários separados</strong>.
@@ -240,6 +252,14 @@ export function DesktopSetupPage() {
       </div>
 
       {saved && <p className="text-sm text-sg-green">{saved}</p>}
+
+      <div id="webcam" className="pt-2">
+        <h2 className="mb-2 font-display text-lg font-semibold">Webcam deste PC (teste)</h2>
+        <p className="mb-3 text-xs text-sg-muted">
+          Uso auxiliar para testar movimento neste notebook/celular. As câmeras Intelbras ficam em Monitoramento.
+        </p>
+        <DeviceCameraPanel />
+      </div>
     </div>
   )
 }

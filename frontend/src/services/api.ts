@@ -66,7 +66,13 @@ api.interceptors.response.use(
       error.message ??
       'Falha ao comunicar com a API'
     if (!error.response) {
-      message = `Sem conexão com o servidor (${base || 'API'}). Confira Tailscale e se o PC está com o SmartGuard aberto.`
+      const raw = String(error.message || '')
+      if (/timeout|timed out|ECONNABORTED/i.test(raw)) {
+        message =
+          'A operação demorou demais (timeout). Se for câmera RTSP, a rede/câmera não entregou o vídeo a tempo — tente substream (subtype=1) ou cabo.'
+      } else {
+        message = `Sem conexão com o servidor (${base || 'API'}). Confira se o PC está com o SmartGuard aberto (e Tailscale, se for acesso remoto).`
+      }
     }
     return Promise.reject(new Error(message))
   },

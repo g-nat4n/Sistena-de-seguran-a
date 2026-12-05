@@ -21,12 +21,28 @@ from app.config import (
     PERSON_ALERT_ENABLED,
     SERVICE_TOKEN,
 )
+from app.detection.abandoned_object import AbandonedObjectMonitor
+from app.detection.backend_config import fetch_camera_zones, fetch_vision_rules, is_type_enabled
 from app.detection.behavior_analyzer import BehaviorAnalyzer
 from app.detection.centroid_tracker import Track
 from app.detection.evidence_store import EvidenceStore
 from app.detection.pose_detector import PoseDetection, draw_pose
 
 logger = logging.getLogger("smartguard.events")
+
+_ALERT_COLORS = {
+    "POSSIBLE_CONCEALMENT": (0, 90, 255),
+    "POSSIBLE_PICKUP": (0, 140, 255),
+    "RESTRICTED_AREA_ENTRY": (0, 0, 220),
+    "LINE_CROSSING": (0, 60, 220),
+    "UNUSUAL_DWELL": (0, 180, 255),
+    "POSSIBLE_CARRYING": (40, 180, 200),
+    "POSSIBLE_CROUCH": (80, 200, 180),
+    "RAPID_MOVEMENT": (0, 220, 255),
+    "PERSON_PASSING": (180, 200, 80),
+    "GROUP_LOITERING": (200, 120, 40),
+    "ABANDONED_OBJECT": (40, 40, 220),
+}
 
 
 @dataclass
@@ -41,7 +57,9 @@ class EventEngine:
     def __init__(self) -> None:
         self.evidence = EvidenceStore()
         self.behavior = BehaviorAnalyzer()
+        self.abandoned = AbandonedObjectMonitor()
         self._last_alert_at: dict[tuple[int, str], float] = {}
+        self._frame_counter = 0
 
     def evaluate(
         self,
@@ -52,15 +70,59 @@ class EventEngine:
         recent_frames: list[np.ndarray] | None = None,
     ) -> list[str]:
         created: list[str] = []
-        if not tracks:
-            return created
+        rules = fetch_vision_rules()
+        height, width = frame.shape[:2]
+        zones = fetch_camera_zones(camera_id)
 
-        # Prioriza comportamentos (loitering/ocultação). Presença simples é opcional.
-        signals = [
-            signal
-            for signal in self.behavior.analyze(tracks)
-            if signal.confidence >= MIN_ALERT_CONFIDENCE
-        ]
+        min_conf = MIN_ALERT_CONFIDENCE
+        suggested = rules.get("suggestedMinConfidence")
+        if suggested is not None:
+            try:
+                min_conf = max(min_conf, float(suggested))
+            except (TypeError, ValueError):
+                pass
+
+        signals = []
+        if tracks:
+            dwell_override = None
+            params = (rules.get("paramsByType") or {}).get("UNUSUAL_DWELL") or {}
+            if isinstance(params, dict) and params.get("loiteringSeconds"):
+                try:
+                    dwell_override = float(params["loiteringSeconds"])
+                except (TypeError, ValueError):
+                    dwell_override = None
+            for rule in rules.get("customRules") or []:
+                if not rule.get("enabled"):
+                    continue
+                if rule.get("baseType") != "UNUSUAL_DWELL":
+                    continue
+                if rule.get("cameraId") not in (None, camera_id):
+                    continue
+                rule_params = {}
+                raw = rule.get("paramsJson")
+                if raw:
+                    try:
+                        import json
+
+                        rule_params = json.loads(raw)
+                    except Exception:  # noqa: BLE001
+                        rule_params = {}
+                if rule_params.get("loiteringSeconds"):
+                    try:
+                        dwell_override = float(rule_params["loiteringSeconds"])
+                    except (TypeError, ValueError):
+                        pass
+            signals = [
+                signal
+                for signal in self.behavior.analyze(
+                    tracks,
+                    frame_size=(width, height),
+                    zones=zones,
+                    loitering_seconds=dwell_override,
+                )
+                if signal.confidence >= min_conf
+                and is_type_enabled(signal.alert_type, rules)
+            ]
         signals.sort(key=lambda item: item.confidence, reverse=True)
 
         for signal in signals:
@@ -79,11 +141,51 @@ class EventEngine:
                 created.append(public_id)
                 self._mark(camera_id, signal.alert_type)
 
-        if PERSON_ALERT_ENABLED and self._can_emit(camera_id, "SUSPICIOUS_MOVEMENT"):
+        # Objeto abandonado (roda a cada ~8 ciclos de detecção)
+        self._frame_counter += 1
+        if (
+            self._frame_counter % 8 == 0
+            and is_type_enabled("ABANDONED_OBJECT", rules)
+            and self._can_emit(camera_id, "ABANDONED_OBJECT")
+        ):
+            for abandoned in self.abandoned.evaluate(frame, tracks):
+                if abandoned.confidence < min_conf:
+                    continue
+                # Usa um track “fantasma” só para anotação
+                ghost = Track(
+                    track_id=0,
+                    centroid=(
+                        (abandoned.bbox[0] + abandoned.bbox[2]) / 2,
+                        (abandoned.bbox[1] + abandoned.bbox[3]) / 2,
+                    ),
+                    bbox=abandoned.bbox,
+                    confidence=abandoned.confidence,
+                )
+                event = DetectionEvent(
+                    alert_type=abandoned.alert_type,
+                    priority=abandoned.priority,
+                    description=abandoned.description[:500],
+                    confidence=abandoned.confidence,
+                )
+                public_id = self._ingest(
+                    camera_id, camera_identifier, frame, event, ghost, recent_frames
+                )
+                if public_id:
+                    created.append(public_id)
+                    self._mark(camera_id, "ABANDONED_OBJECT")
+                    break
+
+        # Fallback genérico só se nenhum comportamento específico saiu neste ciclo
+        if (
+            PERSON_ALERT_ENABLED
+            and not created
+            and is_type_enabled("SUSPICIOUS_MOVEMENT", rules)
+            and self._can_emit(camera_id, "SUSPICIOUS_MOVEMENT")
+        ):
             stable = [t for t in tracks if t.hits >= 12 and t.confidence >= 0.65]
             if stable:
                 best = max(stable, key=lambda item: item.confidence)
-                if not best.movement_alerted and best.confidence >= MIN_ALERT_CONFIDENCE:
+                if not best.movement_alerted and best.confidence >= min_conf:
                     event = DetectionEvent(
                         alert_type="SUSPICIOUS_MOVEMENT",
                         priority="LOW",
@@ -110,8 +212,14 @@ class EventEngine:
         cooldown = ALERT_COOLDOWN_SECONDS
         if alert_type == "SUSPICIOUS_MOVEMENT":
             cooldown = max(cooldown, 180.0)
+        if alert_type == "PERSON_PASSING":
+            cooldown = max(cooldown, 45.0)
         if alert_type == "POSSIBLE_CONCEALMENT":
             cooldown = max(cooldown, 90.0)
+        if alert_type in {"LINE_CROSSING", "RESTRICTED_AREA_ENTRY"}:
+            cooldown = max(cooldown, 60.0)
+        if alert_type in {"POSSIBLE_PICKUP", "POSSIBLE_CARRYING"}:
+            cooldown = max(cooldown, 75.0)
         return time.time() - last >= cooldown
 
     def _mark(self, camera_id: int, alert_type: str) -> None:
@@ -135,7 +243,7 @@ class EventEngine:
             confidence=track.confidence,
             keypoints=list(track.keypoints),
         )
-        color = (0, 90, 255) if event.alert_type == "POSSIBLE_CONCEALMENT" else (0, 180, 255)
+        color = _ALERT_COLORS.get(event.alert_type, (0, 180, 255))
         draw_pose(annotated, pose, color=color)
         cv2.putText(
             annotated,

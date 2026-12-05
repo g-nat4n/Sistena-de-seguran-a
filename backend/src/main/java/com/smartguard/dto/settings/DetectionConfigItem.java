@@ -7,6 +7,7 @@ public record DetectionConfigItem(
         String defaultPriority,
         boolean enabled,
         String monitoringArea,
-        String notes
+        String notes,
+        String paramsJson
 ) {
 }

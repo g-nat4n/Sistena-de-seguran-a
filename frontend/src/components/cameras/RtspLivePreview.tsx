@@ -14,21 +14,28 @@ interface RtspLivePreviewProps {
   refreshMs?: number
 }
 
+/**
+ * Preview local via snapshots do Vision (estável).
+ * O iframe WebRTC do MediaMTX fica como fallback opcional só se o snapshot falhar
+ * por muito tempo — no desktop o snapshot é o caminho principal.
+ */
 export function RtspLivePreview({
   cameraId,
   cameraName,
   connected,
   remoteViewerUrl,
   className = '',
-  refreshMs = 450,
+  refreshMs = 400,
 }: RtspLivePreviewProps) {
   const [src, setSrc] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [snapshotFails, setSnapshotFails] = useState(0)
 
   useEffect(() => {
     if (!connected) {
       setSrc(null)
       setError(null)
+      setSnapshotFails(0)
       return
     }
 
@@ -55,8 +62,10 @@ export function RtspLivePreview({
         objectUrl = next
         setSrc(next)
         setError(null)
+        setSnapshotFails(0)
       } catch (err) {
         if (!cancelled) {
+          setSnapshotFails((n) => n + 1)
           setError(err instanceof Error ? err.message : 'Sem imagem')
         }
       } finally {
@@ -83,7 +92,8 @@ export function RtspLivePreview({
     )
   }
 
-  const useRemotePlayer = Boolean(remoteViewerUrl)
+  // Só usa WebRTC se o snapshot falhar várias vezes seguidas
+  const useRemotePlayer = Boolean(remoteViewerUrl) && !src && snapshotFails >= 8
 
   return (
     <div className={`relative aspect-video overflow-hidden bg-black ${className}`}>

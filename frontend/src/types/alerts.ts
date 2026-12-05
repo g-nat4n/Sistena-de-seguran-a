@@ -1,11 +1,20 @@
 export type AlertStatus = 'NEW' | 'UNDER_REVIEW' | 'CONFIRMED' | 'DISCARDED'
 export type AlertPriority = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL'
 export type AlertType =
+  | 'PERSON_PASSING'
   | 'POSSIBLE_CONCEALMENT'
   | 'SUSPICIOUS_MOVEMENT'
   | 'RESTRICTED_AREA_ENTRY'
   | 'UNUSUAL_DWELL'
   | 'AFTER_HOURS_MOVEMENT'
+  | 'POSSIBLE_CARRYING'
+  | 'LINE_CROSSING'
+  | 'POSSIBLE_PICKUP'
+  | 'POSSIBLE_CROUCH'
+  | 'RAPID_MOVEMENT'
+  | 'GROUP_LOITERING'
+  | 'ABANDONED_OBJECT'
+  | 'CUSTOM_BEHAVIOR'
 
 export interface AlertEvidence {
   id: number

@@ -1,0 +1,37 @@
+{
+  "lines": [
+    {
+      "id": "entrada",
+      "name": "Limite da entrada",
+      "a": [0.15, 0.55],
+      "b": [0.85, 0.55],
+      "alertType": "LINE_CROSSING"
+    }
+  ],
+  "polygons": [
+    {
+      "id": "estoque",
+      "name": "Estoque restrito",
+      "points": [
+        [0.05, 0.20],
+        [0.35, 0.20],
+        [0.35, 0.85],
+        [0.05, 0.85]
+      ],
+      "alertType": "RESTRICTED_AREA_ENTRY"
+    }
+  ],
+  "shelves": [
+    {
+      "id": "prateleira-a",
+      "name": "Prateleira A",
+      "points": [
+        [0.40, 0.25],
+        [0.75, 0.25],
+        [0.75, 0.60],
+        [0.40, 0.60]
+      ],
+      "alertType": "POSSIBLE_PICKUP"
+    }
+  ]
+}

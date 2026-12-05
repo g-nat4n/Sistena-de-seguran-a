@@ -78,18 +78,29 @@ function explainRtspError(raw: string): Feedback {
     }
   }
 
+  if (lower.includes('vision') || lower.includes('8090')) {
+    return {
+      ok: false,
+      title: 'Vision demorou / não respondeu a tempo',
+      detail: text,
+      tip: 'O SmartGuard está no ar, mas a câmera não entregou o RTSP rápido. Use substream (subtype=1) ou melhore o Wi‑Fi/cabo.',
+    }
+  }
+
   if (
     lower.includes('abrir') ||
     lower.includes('timeout') ||
     lower.includes('rede') ||
     lower.includes('host') ||
-    lower.includes('ip')
+    lower.includes('ip') ||
+    lower.includes('não entregou') ||
+    lower.includes('a tempo')
   ) {
     return {
       ok: false,
-      title: 'Não conectou na câmera',
+      title: 'Câmera alcançada, mas sem vídeo a tempo',
       detail: text,
-      tip: 'Confira o IP (não use RSV), se o PC está na mesma rede e se a porta é 554.',
+      tip: 'Porta 554 ok, porém o stream travou. Tente path subtype=1, cabo Ethernet ou Wi‑Fi mais estável.',
     }
   }
 
