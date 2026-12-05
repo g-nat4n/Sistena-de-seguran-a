@@ -90,7 +90,8 @@ public class SettingsService {
                     .store(store)
                     .alertType(type)
                     .defaultPriority(defaultPriority(type))
-                    .enabled(type != AlertType.CUSTOM_BEHAVIOR)
+                    // PERSON_PASSING é ruidoso em loja; CUSTOM fica off até configurar regra.
+                    .enabled(type != AlertType.CUSTOM_BEHAVIOR && type != AlertType.PERSON_PASSING)
                     .monitoringArea("Toda a loja")
                     .notes("Catálogo automático — " + alertLabelMapper.toLabel(type))
                     .build());

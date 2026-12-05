@@ -7,7 +7,8 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 public record BehaviorRuleRequest(
-        @NotBlank @Size(max = 64) String code,
+        /** Opcional: se vazio, o backend gera a partir do label. */
+        @Size(max = 64) String code,
         @NotBlank @Size(max = 120) String label,
         @NotNull AlertType baseType,
         @NotNull AlertPriority priority,

@@ -21,7 +21,7 @@ YOLO_POSE_MODEL = os.getenv("YOLO_POSE_MODEL", "yolov8n-pose.pt")
 # Confiança mais alta = menos falso positivo
 YOLO_CONFIDENCE = float(os.getenv("YOLO_CONFIDENCE", "0.55"))
 DWELL_SECONDS = float(os.getenv("DWELL_SECONDS", "18"))
-ALERT_COOLDOWN_SECONDS = float(os.getenv("ALERT_COOLDOWN_SECONDS", "25"))
+ALERT_COOLDOWN_SECONDS = float(os.getenv("ALERT_COOLDOWN_SECONDS", "60"))
 
 # Fase C — comportamento (defaults mais sensíveis para loja/teste)
 LOITERING_SECONDS = float(os.getenv("LOITERING_SECONDS", "18"))
@@ -32,15 +32,15 @@ CONCEALMENT_MIN_FRAMES = int(os.getenv("CONCEALMENT_MIN_FRAMES", "4"))
 CONCEALMENT_WRIST_TO_HIP_RATIO = float(os.getenv("CONCEALMENT_WRIST_TO_HIP_RATIO", "0.38"))
 CONCEALMENT_MIN_SCORE = float(os.getenv("CONCEALMENT_MIN_SCORE", "0.65"))
 CONCEALMENT_KEYPOINT_CONF = float(os.getenv("CONCEALMENT_KEYPOINT_CONF", "0.40"))
-# Presença estável ajuda a validar a detecção em campo
-PERSON_ALERT_ENABLED = os.getenv("PERSON_ALERT_ENABLED", "true").lower() in {"1", "true", "yes"}
+# Fallback genérico de “presença estável” — off por padrão (gera muito alerta)
+PERSON_ALERT_ENABLED = os.getenv("PERSON_ALERT_ENABLED", "false").lower() in {"1", "true", "yes"}
 # Mais alto = menos alerta (mais assertivo / menos falso positivo)
-MIN_ALERT_CONFIDENCE = float(os.getenv("MIN_ALERT_CONFIDENCE", "0.58"))
+MIN_ALERT_CONFIDENCE = float(os.getenv("MIN_ALERT_CONFIDENCE", "0.65"))
 
 # Catálogo estendido
-PASSING_MIN_DISPLACEMENT_PX = float(os.getenv("PASSING_MIN_DISPLACEMENT_PX", "120"))
-PASSING_MIN_PATH_PX = float(os.getenv("PASSING_MIN_PATH_PX", "80"))
-RAPID_PATH_PX = float(os.getenv("RAPID_PATH_PX", "220"))
+PASSING_MIN_DISPLACEMENT_PX = float(os.getenv("PASSING_MIN_DISPLACEMENT_PX", "180"))
+PASSING_MIN_PATH_PX = float(os.getenv("PASSING_MIN_PATH_PX", "140"))
+RAPID_PATH_PX = float(os.getenv("RAPID_PATH_PX", "260"))
 CROUCH_MIN_FRAMES = int(os.getenv("CROUCH_MIN_FRAMES", "4"))
 CARRYING_MIN_FRAMES = int(os.getenv("CARRYING_MIN_FRAMES", "6"))
 CARRYING_MIN_SCORE = float(os.getenv("CARRYING_MIN_SCORE", "0.60"))

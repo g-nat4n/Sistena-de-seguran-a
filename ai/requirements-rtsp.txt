@@ -1,11 +1,10 @@
 # Dependências do Vision no instalador Windows
-# Detecção: OpenCV HOG (leve). YOLO/pose opcional se instalar ultralytics depois.
+# YOLO/pose necessários para testar ações (ocultação, agachar, etc.).
 fastapi>=0.115.0
 uvicorn[standard]>=0.32.0
-opencv-python-headless>=4.8.0
+opencv-python>=4.8.0,<5
 numpy>=1.26.0
 requests>=2.31.0
 python-dotenv>=1.0.0
 pydantic>=2.0.0
-# Opcional (pesado — torch): pip install ultralytics
-# Com YOLO: ocultação por pose; sem YOLO: permanência/movimento via HOG.
+ultralytics>=8.0.0

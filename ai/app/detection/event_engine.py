@@ -211,15 +211,17 @@ class EventEngine:
         last = self._last_alert_at.get(key, 0.0)
         cooldown = ALERT_COOLDOWN_SECONDS
         if alert_type == "SUSPICIOUS_MOVEMENT":
-            cooldown = max(cooldown, 180.0)
+            cooldown = max(cooldown, 300.0)
         if alert_type == "PERSON_PASSING":
-            cooldown = max(cooldown, 45.0)
+            cooldown = max(cooldown, 240.0)
         if alert_type == "POSSIBLE_CONCEALMENT":
-            cooldown = max(cooldown, 90.0)
+            cooldown = max(cooldown, 120.0)
         if alert_type in {"LINE_CROSSING", "RESTRICTED_AREA_ENTRY"}:
-            cooldown = max(cooldown, 60.0)
-        if alert_type in {"POSSIBLE_PICKUP", "POSSIBLE_CARRYING"}:
-            cooldown = max(cooldown, 75.0)
+            cooldown = max(cooldown, 90.0)
+        if alert_type in {"POSSIBLE_PICKUP", "POSSIBLE_CARRYING", "RAPID_MOVEMENT"}:
+            cooldown = max(cooldown, 100.0)
+        if alert_type in {"UNUSUAL_DWELL", "GROUP_LOITERING"}:
+            cooldown = max(cooldown, 150.0)
         return time.time() - last >= cooldown
 
     def _mark(self, camera_id: int, alert_type: str) -> None:

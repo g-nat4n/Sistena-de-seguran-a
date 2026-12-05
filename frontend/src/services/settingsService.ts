@@ -155,8 +155,10 @@ export async function uploadTrainingSample(payload: {
   if (payload.label) form.append('label', payload.label)
   if (payload.cameraId != null) form.append('cameraId', String(payload.cameraId))
   if (payload.notes) form.append('notes', payload.notes)
+  // Sem Content-Type manual (o interceptor remove e o browser define o boundary).
+  // Timeout alto: vídeos de celular demoram mais que o default de 15s.
   const { data } = await api.post<TrainingSample>('/settings/training-samples', form, {
-    headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: 180_000,
   })
   return data
 }

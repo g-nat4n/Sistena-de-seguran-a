@@ -37,7 +37,8 @@ public class BehaviorRuleService {
     @Transactional
     public BehaviorRuleResponse create(BehaviorRuleRequest request) {
         Store store = requireStore();
-        String code = normalizeCode(request.code());
+        String codeSource = request.code() == null || request.code().isBlank() ? request.label() : request.code();
+        String code = normalizeCode(codeSource);
         if (behaviorRuleRepository.existsByStoreIdAndCode(store.getId(), code)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Já existe regra com código " + code);
         }
@@ -61,7 +62,8 @@ public class BehaviorRuleService {
         BehaviorRule rule = behaviorRuleRepository.findByIdAndStoreId(id, store.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Regra não encontrada: " + id));
 
-        String code = normalizeCode(request.code());
+        String codeSource = request.code() == null || request.code().isBlank() ? request.label() : request.code();
+        String code = normalizeCode(codeSource);
         if (!rule.getCode().equals(code) && behaviorRuleRepository.existsByStoreIdAndCode(store.getId(), code)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Já existe regra com código " + code);
         }
@@ -99,7 +101,14 @@ public class BehaviorRuleService {
     }
 
     private static String normalizeCode(String code) {
-        return code.trim().toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9_]", "_");
+        if (code == null || code.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe um nome/código para a regra");
+        }
+        String normalized = code.trim().toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9_]", "_");
+        if (normalized.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Código da regra inválido");
+        }
+        return normalized;
     }
 
     private static String blankToNull(String value) {

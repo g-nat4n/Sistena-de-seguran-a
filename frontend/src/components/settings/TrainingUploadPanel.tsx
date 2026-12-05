@@ -35,7 +35,11 @@ export function TrainingUploadPanel() {
   async function handleUpload(e: React.FormEvent) {
     e.preventDefault()
     if (!file) {
-      setError('Selecione um vídeo (mp4/webm)')
+      setError('Selecione um vídeo (mp4/webm/mov)')
+      return
+    }
+    if (file.size > 200 * 1024 * 1024) {
+      setError('Arquivo acima de 200 MB. Envie um clipe mais curto.')
       return
     }
     setSaving(true)
@@ -70,15 +74,16 @@ export function TrainingUploadPanel() {
     <section className="mt-4 rounded-xl border border-sg-border bg-sg-card/90 p-4">
       <h2 className="font-display text-lg font-semibold">Treino com vídeos de ações</h2>
       <p className="mt-1 text-xs text-sg-muted">
-        Envie um vídeo curto (mp4/webm) e diga se a IA deve <strong className="text-sg-text">aprender este movimento</strong> ou se
-        foi um <strong className="text-sg-text">alerta errado</strong>. Com vários exemplos errados, o sistema fica mais
+        Envie um vídeo curto (até ~200&nbsp;MB, formatos mp4/webm/mov) e diga se a IA deve{' '}
+        <strong className="text-sg-text">aprender este movimento</strong> ou se foi um{' '}
+        <strong className="text-sg-text">alerta errado</strong>. Com vários exemplos errados, o sistema fica mais
         criterioso. O retreino completo do modelo ainda é etapa offline.
       </p>
 
       <form onSubmit={(e) => void handleUpload(e)} className="mt-3 grid gap-2 md:grid-cols-2">
         <input
           type="file"
-          accept="video/mp4,video/webm,video/*"
+          accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov,video/*"
           onChange={(e) => setFile(e.target.files?.[0] ?? null)}
           className="rounded-lg border border-sg-border bg-sg-bg px-3 py-2 text-sm md:col-span-2"
         />
