@@ -60,6 +60,8 @@ public class SecurityConfig {
                                     "/api/auth/bootstrap-info"
                             ).permitAll()
                             .requestMatchers("/api/internal/**").permitAll()
+                            .requestMatchers(HttpMethod.POST, "/api/gateway/heartbeat").permitAll()
+                            .requestMatchers(HttpMethod.POST, "/api/billing/webhook").permitAll()
                             .requestMatchers(HttpMethod.GET, "/api/evidence/files/**").permitAll()
                             .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                             .requestMatchers(HttpMethod.POST, "/api/evidence/upload").hasAnyRole("ADMIN", "MANAGER", "OPERATOR")
@@ -68,6 +70,7 @@ public class SecurityConfig {
                             .requestMatchers(HttpMethod.DELETE, "/api/alerts/**").hasAnyRole("ADMIN", "MANAGER", "OPERATOR")
                             .requestMatchers(HttpMethod.POST, "/api/cameras").hasAnyRole("ADMIN", "MANAGER")
                             .requestMatchers(HttpMethod.PUT, "/api/cameras/**").hasAnyRole("ADMIN", "MANAGER")
+                            .requestMatchers("/api/company/**").hasAnyRole("ADMIN", "COMPANY_ADMIN", "CUSTOMER_USER")
                             .anyRequest().authenticated();
                 })
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);

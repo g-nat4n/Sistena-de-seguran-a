@@ -127,6 +127,24 @@ public class TelegramNotifyService {
         return new Credentials(token, chats);
     }
 
+    /** Envia para Chat IDs explícitos (ex.: por cliente), usando o token global do bot. */
+    public List<String> sendToChats(List<String> chatIds, String text) {
+        List<String> results = new ArrayList<>();
+        String token = appSettingsService.telegramBotToken();
+        if (token.isBlank()) {
+            results.add("Token do bot Telegram não configurado");
+            return results;
+        }
+        if (chatIds == null || chatIds.isEmpty()) {
+            results.add("Nenhum Chat ID do cliente");
+            return results;
+        }
+        for (String chatId : chatIds) {
+            results.add(sendText(token, chatId, text));
+        }
+        return results;
+    }
+
     private String sendText(String token, String chatId, String text) {
         try {
             String body = "chat_id=" + URLEncoder.encode(chatId, StandardCharsets.UTF_8)

@@ -9,6 +9,8 @@ public record UserResponse(
         boolean active,
         Long storeId,
         String storeName,
+        Long customerId,
+        String customerName,
         Set<String> roles
 ) {
 }

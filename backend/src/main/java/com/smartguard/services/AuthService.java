@@ -221,6 +221,8 @@ public class AuthService {
                 user.isActive(),
                 user.getStore() == null ? null : user.getStore().getId(),
                 user.getStore() == null ? null : user.getStore().getName(),
+                user.getCustomer() == null ? null : user.getCustomer().getId(),
+                user.getCustomer() == null ? null : user.getCustomer().getName(),
                 user.getRoles().stream().map(Role::getName).collect(Collectors.toSet())
         );
     }

@@ -5,6 +5,7 @@ import com.smartguard.entities.enums.AlertStatus;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
@@ -37,4 +38,13 @@ public interface AlertRepository extends JpaRepository<Alert, Long>, JpaSpecific
             ORDER BY COUNT(a) DESC
             """)
     List<Object[]> countGroupedByType(@Param("start") Instant start);
+
+    @Query("""
+            SELECT a FROM Alert a
+            JOIN FETCH a.camera c
+            JOIN FETCH c.store s
+            WHERE s.id IN :storeIds
+            ORDER BY a.occurredAt DESC
+            """)
+    List<Alert> findByCameraStoreIdIn(@Param("storeIds") List<Long> storeIds, Pageable pageable);
 }

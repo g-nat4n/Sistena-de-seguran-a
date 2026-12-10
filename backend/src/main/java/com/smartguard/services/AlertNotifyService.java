@@ -3,6 +3,8 @@ package com.smartguard.services;
 import com.smartguard.entities.Alert;
 import com.smartguard.entities.AlertEvidence;
 import com.smartguard.entities.Camera;
+import com.smartguard.entities.Customer;
+import com.smartguard.entities.Store;
 import com.smartguard.entities.enums.AlertPriority;
 import com.smartguard.repositories.AlertEvidenceRepository;
 import com.smartguard.runtime.AppPaths;
@@ -30,6 +32,7 @@ public class AlertNotifyService {
 
     private final AppSettingsService appSettingsService;
     private final TelegramNotifyService telegramNotifyService;
+    private final WhatsAppNotifyService whatsAppNotifyService;
     private final EmailNotifyService emailNotifyService;
     private final FcmPushService fcmPushService;
     private final AlertLabelMapper alertLabelMapper;
@@ -62,11 +65,34 @@ public class AlertNotifyService {
                     telegramNotifyService.send(body);
                 }
             }
+            notifyCustomerChannels(camera, body);
             if (appSettingsService.emailEnabled()) {
                 emailNotifyService.send(subject, body);
             }
         } catch (Exception ex) {
             log.warn("Falha ao notificar alerta {}: {}", alert != null ? alert.getPublicId() : "?", ex.toString());
+        }
+    }
+
+    private void notifyCustomerChannels(Camera camera, String body) {
+        if (camera == null || camera.getStore() == null) {
+            return;
+        }
+        Store store = camera.getStore();
+        Customer customer = store.getCustomer();
+        if (customer == null) {
+            return;
+        }
+        if (customer.isTelegramEnabled() && customer.getTelegramChatIds() != null) {
+            List<String> chats = java.util.Arrays.stream(customer.getTelegramChatIds().split("[,;\\s]+"))
+                    .map(String::trim)
+                    .filter(s -> !s.isEmpty())
+                    .distinct()
+                    .toList();
+            telegramNotifyService.sendToChats(chats, body);
+        }
+        if (customer.isWhatsappEnabled() && customer.getWhatsappPhone() != null) {
+            whatsAppNotifyService.sendText(customer.getWhatsappPhone(), body);
         }
     }
 

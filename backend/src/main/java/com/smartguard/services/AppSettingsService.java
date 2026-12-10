@@ -167,11 +167,17 @@ public class AppSettingsService {
         return splitCsv(get(NOTIFY_EMAIL_TO, ""));
     }
 
-    private String get(String key, String fallback) {
+    @Transactional(readOnly = true)
+    public String get(String key, String fallback) {
         return appSettingRepository.findById(key)
                 .map(AppSetting::getValue)
                 .filter(v -> v != null)
                 .orElse(fallback);
+    }
+
+    @Transactional
+    public void putPublic(String key, String value) {
+        put(key, value);
     }
 
     private void put(String key, String value) {

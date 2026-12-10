@@ -7,6 +7,7 @@ import { AppLayout } from './layouts/AppLayout'
 import { AlertsPage } from './pages/AlertsPage'
 import { CameraDetailPage } from './pages/CameraDetailPage'
 import { CamerasPage } from './pages/CamerasPage'
+import { CompanyPage } from './pages/CompanyPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { HistoryPage } from './pages/HistoryPage'
 import { LoginPage } from './pages/LoginPage'
@@ -50,6 +51,7 @@ export default function App() {
               <Route path="cameras" element={<CamerasPage />} />
               <Route path="simulador" element={<SimulatorPage />} />
               <Route path="configuracoes" element={<SettingsPage />} />
+              <Route path="empresa" element={<CompanyPage />} />
               <Route path="servidor" element={<ServerStatusPage />} />
               <Route path="app-setup" element={<DesktopSetupPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />

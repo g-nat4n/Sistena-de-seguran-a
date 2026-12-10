@@ -2,6 +2,7 @@ import { NavLink, Outlet } from 'react-router-dom'
 import {
   Activity,
   Bell,
+  Building2,
   Camera,
   History,
   LayoutDashboard,
@@ -11,14 +12,14 @@ import {
   Sparkles,
   Video,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { ConnectionBanner } from '../components/system/ConnectionBanner'
 import { NotificationCenter } from '../components/system/NotificationCenter'
 import { UpdateBanner } from '../components/system/UpdateBanner'
 import { useAuth } from '../contexts/AuthContext'
 import { useAlertNotifications } from '../hooks/useAlertNotifications'
 
-const navItems = [
+const baseNavItems = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/monitoramento', label: 'Monitoramento', icon: Video },
   { to: '/alertas', label: 'Central de Alertas', icon: Bell },
@@ -34,6 +35,18 @@ export function AppLayout() {
   const [open, setOpen] = useState(false)
   const { user, logout } = useAuth()
   useAlertNotifications(Boolean(user))
+  const isAdmin = user?.roles?.includes('ADMIN')
+  const navItems = useMemo(
+    () =>
+      isAdmin
+        ? [
+            ...baseNavItems.slice(0, 6),
+            { to: '/empresa', label: 'Empresa', icon: Building2 },
+            ...baseNavItems.slice(6),
+          ]
+        : baseNavItems,
+    [isAdmin],
+  )
 
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[260px_1fr]">
