@@ -9,8 +9,8 @@ public class AlertLabelMapper {
     public String toLabel(AlertType type) {
         return switch (type) {
             case PERSON_PASSING -> "Pessoa passando";
-            case POSSIBLE_CONCEALMENT -> "Possível ocultação de mercadoria";
-            case SUSPICIOUS_MOVEMENT -> "Movimentação suspeita";
+            case POSSIBLE_CONCEALMENT -> "Mão junto ao corpo, revisar";
+            case SUSPICIOUS_MOVEMENT -> "Movimento detectado";
             case RESTRICTED_AREA_ENTRY -> "Entrada em área restrita";
             case UNUSUAL_DWELL -> "Permanência incomum";
             case AFTER_HOURS_MOVEMENT -> "Movimentação fora do horário";

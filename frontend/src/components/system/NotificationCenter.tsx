@@ -147,7 +147,7 @@ export function NotificationCenter() {
             }}
             className="w-full border-t border-sg-border px-4 py-3 text-center text-xs font-semibold text-sg-blue hover:bg-white/[0.03]"
           >
-            Ver Central de Alertas
+            Ver alertas
           </button>
         </div>
       ) : null}

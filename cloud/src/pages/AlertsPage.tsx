@@ -15,7 +15,7 @@ export function AlertsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Alertas e histórico" description="Ocorrências com evidência (snapshot/clip) agregadas na nuvem." />
+      <PageHeader title="Alertas e histórico" description="Ocorrências com evidência (foto/clipe) agregadas na nuvem. Cada evento é para revisão humana: a IA não identifica nem acusa ninguém." />
       {error ? <p className="text-sm text-sg-red">{error}</p> : null}
       <div className="space-y-3">
         {alerts.map((a) => (

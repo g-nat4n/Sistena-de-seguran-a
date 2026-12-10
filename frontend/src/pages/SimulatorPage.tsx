@@ -58,7 +58,7 @@ export function SimulatorPage() {
     <div>
       <PageHeader
         title="Simulador de Eventos"
-        description="Gera ocorrências fictícias para alimentar a central de alertas. Não usa câmeras físicas nem YOLO."
+        description="Gera ocorrências fictícias para alimentar a tela de alertas. Não usa câmeras físicas nem YOLO."
         action={<Badge tone="amber">Modo simulado</Badge>}
       />
 

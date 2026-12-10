@@ -102,6 +102,7 @@ export function AlertDetailPanel({ alert, onUpdated, onClose, onDeleted }: Alert
               </div>
             ))}
             <p className="text-sm leading-relaxed text-sg-text">{alert.description}</p>
+            <p className="text-xs text-sg-muted">Evento para revisão humana: a IA descreve o que a câmera viu e não identifica nem acusa ninguém.</p>
             <div className="flex flex-wrap gap-2">
               <Badge tone="amber">{priorityLabel(alert.priority)}</Badge>
               <Badge tone="blue">{statusLabel(alert.status)}</Badge>

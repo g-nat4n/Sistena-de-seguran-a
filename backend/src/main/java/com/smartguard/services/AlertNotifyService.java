@@ -47,7 +47,8 @@ public class AlertNotifyService {
 
             String body = buildBody(alert, camera);
             String subject = "[SmartGuard] " + alert.getPriority() + " · " + alert.getPublicId();
-            String pushTitle = "🚨 ATENÇÃO · " + alertLabelMapper.toLabel(alert.getType());
+            String pushTitle = alertLabelMapper.toLabel(alert.getType())
+                    + (camera != null && camera.getName() != null ? " · " + camera.getName() : "");
 
             // Push Android (FCM) — aparece na bandeja mesmo com app fechado
             fcmPushService.sendToAll(
@@ -99,14 +100,14 @@ public class AlertNotifyService {
     public List<String> sendTest(AlertPriority priority) {
         List<String> results = new ArrayList<>();
         String body = """
-                ⚠ ATENÇÃO — teste SmartGuard
+                Teste de alerta — SmartGuard
                 Prioridade: %s
                 Se você recebeu isto, a configuração está OK.
                 """.formatted(priority == null ? "HIGH" : priority.name());
         String subject = "[SmartGuard] Teste de alerta " + (priority == null ? "HIGH" : priority.name());
 
         results.addAll(fcmPushService.sendToAll(
-                "🚨 ATENÇÃO · Teste SmartGuard",
+                "Teste de alerta · SmartGuard",
                 "Se você viu esta notificação no celular, o push está OK.",
                 "test"
         ));
@@ -201,7 +202,7 @@ public class AlertNotifyService {
         String cameraName = camera != null ? camera.getName() : "?";
         String location = camera != null ? camera.getLocation() : "";
         return """
-                ⚠ ATENÇÃO — SmartGuard
+                SmartGuard — Evento para revisão humana; não identifica nem acusa ninguém.
                 Alerta: %s
                 Tipo: %s
                 Prioridade: %s

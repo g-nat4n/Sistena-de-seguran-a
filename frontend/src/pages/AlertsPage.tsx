@@ -91,7 +91,7 @@ export function AlertsPage() {
   return (
     <div>
       <PageHeader
-        title="Central de Alertas"
+        title="Alertas"
         description="Eventos comportamentais simulados. O sistema não identifica pessoas nem declara crimes automaticamente."
         action={
           <button

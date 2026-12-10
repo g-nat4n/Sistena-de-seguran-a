@@ -241,7 +241,7 @@ export function DeviceCameraPanel({ linkedCameraId, linkedCameraName }: DeviceCa
                 <Badge tone={motionTone}>
                   <Activity size={12} className="mr-1" />
                   {motion.level === 'suspicious'
-                    ? 'Movimento suspeito'
+                    ? 'Movimento detectado'
                     : motion.level === 'low'
                       ? 'Movimento leve'
                       : 'Monitorando'}
@@ -255,7 +255,7 @@ export function DeviceCameraPanel({ linkedCameraId, linkedCameraName }: DeviceCa
 
           <p className="rounded-lg border border-dashed border-sg-border p-3 text-xs text-sg-muted">
             Webcam com limiares mais rígidos (~22% mudança, 5 ciclos, dwell 35s, cooldown 45s) para reduzir
-            falso positivo. Ocultação/loitering precisos ficam no Vision/RTSP (YOLO-Pose).
+            falso positivo. Sinais de pose e permanência precisos ficam no Vision/RTSP (YOLO-Pose).
           </p>
         </div>
 

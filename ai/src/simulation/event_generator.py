@@ -1,7 +1,7 @@
 """Gerador de eventos comportamentais SIMULADOS para o SmartGuard AI.
 
 Não usa câmeras reais, YOLO ou OpenCV nesta etapa.
-Os eventos alimentam a central de alertas via API do backend.
+Os eventos alimentam a tela de alertas via API do backend.
 """
 
 from __future__ import annotations

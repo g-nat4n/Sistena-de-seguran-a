@@ -81,7 +81,7 @@ public class AlertService {
         alert.setStatus(request.status());
 
         String notes = request.notes() == null || request.notes().isBlank()
-                ? "Status atualizado pela central de alertas."
+                ? "Status atualizado no painel."
                 : request.notes().trim();
 
         OccurrenceHistory history = OccurrenceHistory.builder()

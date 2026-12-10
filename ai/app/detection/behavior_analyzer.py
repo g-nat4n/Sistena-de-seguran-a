@@ -316,8 +316,8 @@ class BehaviorAnalyzer:
                 alert_type="POSSIBLE_CONCEALMENT",
                 priority="HIGH",
                 description=(
-                    f"Suspeita de ocultação (track #{track.track_id}, score={score:.2f}): "
-                    "mão→tronco com trajetória. NÃO confirma furto — revisão humana."
+                    f"Mão junto ao corpo (track #{track.track_id}, score={score:.2f}): "
+                    "mão→tronco com trajetória. Evento para revisão humana; não identifica nem acusa ninguém."
                 ),
                 confidence=score,
                 track=track,
@@ -521,7 +521,7 @@ class BehaviorAnalyzer:
                 priority="HIGH",
                 description=(
                     f"Possível retirada de item (track #{track.track_id}): "
-                    f"{where}. NÃO confirma furto — revisão humana."
+                    f"{where}. Evento para revisão humana; não identifica nem acusa ninguém."
                 ),
                 confidence=score,
                 track=track,

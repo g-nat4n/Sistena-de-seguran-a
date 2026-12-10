@@ -1,6 +1,6 @@
 # SmartGuard AI
 
-Sistema web de monitoramento inteligente para lojas — MVP com simulador, câmera do dispositivo, RTSP Intelbras e detecção anônima de pessoas (YOLO).
+Sistema web de alertas por IA nas câmeras que você já tem — MVP com simulador, câmera do dispositivo, RTSP Intelbras e detecção anônima de pessoas (YOLO).
 
 > O sistema analisa **eventos e comportamentos**. Não há reconhecimento facial nem declaração automática de crime.
 
@@ -82,7 +82,7 @@ Na tela **Monitoramento** (e no detalhe de uma câmera) há a opção **Câmera 
 
 - Usa `getUserMedia` no navegador (webcam ou câmera do celular)
 - **Detecção automática de movimento** (diferença de frames no browser)
-- Pode gerar alerta de “movimentação suspeita” sem identificar quem é a pessoa
+- Pode gerar alerta de “movimento detectado” sem identificar quem é a pessoa (evento para revisão humana)
 - Também há protótipo OpenCV em `ai/src/detection/webcam_motion_watch.py`
 
 Não faz reconhecimento facial. Não declara crime automaticamente.
@@ -110,7 +110,7 @@ APK Android: [`docs/APK_ANDROID.md`](docs/APK_ANDROID.md)
 
 Push Android (notificação na bandeja): [`docs/PUSH_ANDROID_FCM.md`](docs/PUSH_ANDROID_FCM.md)
 
-Com o stream iniciado, o Vision Service detecta pessoas de forma **anônima** (YOLO) e envia alertas para a central (`simulated=false`), sem reconhecimento facial.
+Com o stream iniciado, o Vision Service detecta pessoas de forma **anônima** (YOLO) e envia alertas para o backend (`simulated=false`), sem reconhecimento facial.
 
 ## Simulador Python
 
@@ -129,6 +129,8 @@ ai/         # Vision Service (RTSP/YOLO) + simulador
 docker-compose.yml
 ```
 
+A pasta `portfolio-pessoal/` guarda o portfólio pessoal que ficava na raiz (`index.html`, `style.css`, `img/`). Não faz parte do produto e pode sair do repositório.
+
 ## Fases
 
 1. Estrutura, banco, layout, dashboard
@@ -137,7 +139,7 @@ docker-compose.yml
 4. Login JWT, perfis, configurações e documentação
 5. **Fase A** — RTSP Intelbras (credenciais AES-GCM, test/start/stop, heartbeat)
 6. **Fase B** — YOLO anônimo + tracking + snapshots + ingestão real (`simulated=false`)
-7. **Fase C** — YOLO-Pose: loitering (muito tempo parado) + suspeita de ocultação (revisão humana)
+7. **Fase C** — YOLO-Pose: loitering (muito tempo parado) + mão junto ao corpo (sinal para revisão humana)
 
 ## Deploy (Vercel + Render)
 

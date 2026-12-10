@@ -42,7 +42,7 @@ export function addNotification(input: {
 }): AppNotification {
   const item: AppNotification = {
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-    title: String(input.title || 'ATENÇÃO'),
+    title: String(input.title || 'Alerta'),
     body: String(input.body || ''),
     alertId: input.alertId != null ? String(input.alertId) : undefined,
     createdAt: new Date().toISOString(),

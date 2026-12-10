@@ -3,7 +3,7 @@
 ### Novidades
 - Remove a barra File/Edit/View/Window/Help
 - Notificacoes de alerta no Windows (toast), estilo WhatsApp Desktop
-- Clique na notificacao abre a Central de Alertas
+- Clique na notificacao abre a tela de Alertas
 
 ### Como testar notificacao
 1. Fique logado no app

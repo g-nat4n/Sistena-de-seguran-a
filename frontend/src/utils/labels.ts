@@ -57,8 +57,8 @@ export function formatDateTime(iso: string): string {
 
 export const ALERT_TYPE_OPTIONS = [
   { value: 'PERSON_PASSING', label: 'Pessoa passando' },
-  { value: 'POSSIBLE_CONCEALMENT', label: 'Possível ocultação de mercadoria' },
-  { value: 'SUSPICIOUS_MOVEMENT', label: 'Movimentação suspeita' },
+  { value: 'POSSIBLE_CONCEALMENT', label: 'Mão junto ao corpo, revisar' },
+  { value: 'SUSPICIOUS_MOVEMENT', label: 'Movimento detectado' },
   { value: 'RESTRICTED_AREA_ENTRY', label: 'Entrada em área restrita' },
   { value: 'UNUSUAL_DWELL', label: 'Permanência incomum' },
   { value: 'AFTER_HOURS_MOVEMENT', label: 'Movimentação fora do horário' },
