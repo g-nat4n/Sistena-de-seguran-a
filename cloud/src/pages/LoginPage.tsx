@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { Cloud } from 'lucide-react'
 import { TextField } from '../components/ui/TextField'
 import { useAuth } from '../contexts/AuthContext'
 
@@ -33,19 +32,38 @@ export function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center px-4 py-8">
-      <div className="w-full max-w-md rounded-2xl border border-sg-border bg-sg-card/90 p-6 shadow-2xl backdrop-blur">
-        <div className="mb-5 flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-sg-blue/15 text-sg-blue">
-            <Cloud size={20} />
+    <div className="login-stage relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-10">
+      <div className="login-orb login-orb-a" aria-hidden />
+      <div className="login-orb login-orb-b" aria-hidden />
+      <div className="login-grid" aria-hidden />
+
+      <div className="login-panel relative z-10 w-full max-w-md">
+        <div className="login-brand mb-8 flex flex-col items-center text-center">
+          <div className="login-logo-wrap mb-5">
+            <img
+              src="/smartguard-logo.svg"
+              alt="SmartGuard"
+              className="login-logo h-20 w-20"
+              width={80}
+              height={80}
+            />
+            <span className="login-logo-ring" aria-hidden />
           </div>
-          <div>
-            <h1 className="font-display text-2xl font-bold">SmartGuard Cloud</h1>
-            <p className="text-sm text-sg-muted">Painel da operadora</p>
-          </div>
+          <p className="font-display text-4xl font-extrabold tracking-tight text-sg-text md:text-5xl">
+            SmartGuard
+          </p>
+          <p className="mt-1 font-display text-lg font-semibold tracking-[0.18em] text-sg-blue uppercase">
+            Cloud
+          </p>
+          <p className="mt-3 max-w-sm text-sm text-sg-muted">
+            Painel da operadora — clientes, câmeras e monitoramento em um só lugar.
+          </p>
         </div>
 
-        <form className="space-y-3" onSubmit={handleSubmit}>
+        <form
+          className="login-card space-y-4 rounded-2xl border border-sg-border/80 bg-sg-card/75 p-6 backdrop-blur-xl"
+          onSubmit={handleSubmit}
+        >
           <TextField
             label="E-mail"
             type="email"
@@ -66,15 +84,15 @@ export function LoginPage() {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full rounded-lg bg-sg-blue px-3 py-2.5 text-sm font-medium text-white disabled:opacity-50"
+            className="login-cta w-full rounded-xl bg-sg-blue px-3 py-3 text-sm font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
           >
             {submitting ? 'Entrando...' : 'Entrar'}
           </button>
         </form>
 
-        <p className="mt-4 text-[11px] leading-relaxed text-sg-muted">
-          Demo operadora: <span className="text-sg-text">empresa@smartguard.local</span> /{' '}
-          <span className="text-sg-text">admin123</span>. Clientes usam o acesso criado em Acessos.
+        <p className="login-hint mt-5 text-center text-[11px] leading-relaxed text-sg-muted">
+          Demo: <span className="text-sg-text">empresa@smartguard.local</span> /{' '}
+          <span className="text-sg-text">admin123</span>
         </p>
       </div>
     </div>
