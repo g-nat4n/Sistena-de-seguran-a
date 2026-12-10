@@ -52,6 +52,10 @@ public class BillingService {
     public InvoiceResponse markPaid(Long invoiceId) {
         Invoice invoice = invoiceRepository.findById(invoiceId)
                 .orElseThrow(() -> new ResourceNotFoundException("Fatura não encontrada"));
+        if (invoice.getStatus() == InvoiceStatus.PAID) {
+            // Idempotente: o provedor pode reenviar o mesmo aviso; não estende o vencimento de novo.
+            return toResponse(invoice);
+        }
         invoice.setStatus(InvoiceStatus.PAID);
         invoice.setPaidAt(Instant.now());
         Subscription sub = invoice.getSubscription();
