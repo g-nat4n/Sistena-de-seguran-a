@@ -1,0 +1,203 @@
+#!/bin/sh
+# =============================================================================
+# Gateway OpenWrt — MODELO, NÃO TESTADO
+# =============================================================================
+# Gerado por prototipo/gateway/gerar.py. Mesmo comportamento do modelo RouterOS:
+# túnel WireGuard de saída, netmap 10.200.x.0/24 <-> rede da casa, masquerade,
+# só vídeo (554) e foto (80) das câmeras escolhidas, administração só pelo túnel.
+#
+# Cliente/bloco nº {{N}} · série {{SERIE}} · gerado em {{DATA}}
+#   IP no túnel ........ {{IP_TUNEL}}  (o hub é 172.30.0.1)
+#   Bloco das câmeras .. {{BLOCO_CAMERAS}}
+#
+# Como aplicar (bancada, 1 comando — ver README.md):
+#   ssh root@192.168.1.1 'sh -s' < gateway.sh
+#
+# Ligação física: a porta WAN num cabo do roteador do cliente.
+# Pensado para OpenWrt 23.05/24.10 com firewall4 (nftables).
+# [hipótese] marca o que precisa ser conferido na versão instalada (Teste 4).
+# =============================================================================
+set -e
+
+# -----------------------------------------------------------------------------
+# 1) Pacotes do WireGuard
+# -----------------------------------------------------------------------------
+# [hipótese] OpenWrt 24.10 usa opkg; versões novas trocam para apk
+# ("apk add wireguard-tools kmod-wireguard").
+opkg update
+opkg install wireguard-tools kmod-wireguard
+
+# -----------------------------------------------------------------------------
+# 2) Identidade, relógio e fuso
+# -----------------------------------------------------------------------------
+uci set system.@system[0].hostname='{{SERIE}}'
+uci set system.@system[0].zonename='{{FUSO}}'
+uci set system.@system[0].timezone='{{FUSO_POSIX}}'
+uci -q delete system.ntp.server || true
+uci add_list system.ntp.server='a.st1.ntp.br'
+uci add_list system.ntp.server='b.st1.ntp.br'
+uci set system.ntp.enabled='1'
+uci commit system
+
+# -----------------------------------------------------------------------------
+# 3) Rede: WAN pega IP da casa por DHCP; LAN sem servidor DHCP
+# -----------------------------------------------------------------------------
+# A WAN (cabo para o roteador da casa) já vem em DHCP no OpenWrt.
+uci set network.wan.proto='dhcp'
+# Nunca distribuir endereço na rede do cliente: desliga o DHCP da LAN e tira a
+# LAN do caminho (192.168.1.1 colide com a maioria das casas).
+uci set network.lan.ipaddr='192.168.88.1'
+uci set dhcp.lan.ignore='1'
+
+# -----------------------------------------------------------------------------
+# 4) Túnel WireGuard até a nossa nuvem
+# -----------------------------------------------------------------------------
+uci set network.nuvem='interface'
+uci set network.nuvem.proto='wireguard'
+uci set network.nuvem.private_key='{{WG_PRIVADA}}'
+uci add_list network.nuvem.addresses='{{IP_TUNEL}}/16'
+uci set network.hub='wireguard_nuvem'
+uci set network.hub.description='hub'
+uci set network.hub.public_key='{{HUB_PUBKEY}}'
+uci set network.hub.endpoint_host='{{HUB_HOST}}'
+uci set network.hub.endpoint_port='{{HUB_PORTA}}'
+uci set network.hub.persistent_keepalive='25'
+uci add_list network.hub.allowed_ips='172.30.0.0/16'
+# A rota até a nuvem já sai do endereço /16 acima.
+uci set network.hub.route_allowed_ips='0'
+uci commit network
+
+# -----------------------------------------------------------------------------
+# 5) Firewall (firewall4): zona "nuvem" fechada por padrão
+# -----------------------------------------------------------------------------
+uci add firewall zone >/dev/null
+uci set firewall.@zone[-1].name='nuvem'
+uci add_list firewall.@zone[-1].network='nuvem'
+uci set firewall.@zone[-1].input='REJECT'
+uci set firewall.@zone[-1].output='ACCEPT'
+uci set firewall.@zone[-1].forward='REJECT'
+
+# A LAN não aceita administração (ninguém da casa entra no gateway).
+uci set firewall.@zone[0].input='REJECT'
+
+# Lista das câmeras liberadas (IPs REAIS na casa). Começa vazia; a API
+# acrescenta pelo túnel:  nft add element inet fw4 cameras { 192.168.1.108 }
+uci add firewall ipset >/dev/null
+uci set firewall.@ipset[-1].name='cameras'
+uci set firewall.@ipset[-1].family='ipv4'
+uci add_list firewall.@ipset[-1].match='dest_ip'
+
+# Só vídeo (554) e foto (80), só das câmeras escolhidas. A tradução (bloco 6)
+# acontece antes, então aqui o destino já é o IP real da câmera.
+uci add firewall rule >/dev/null
+uci set firewall.@rule[-1].name='so-video-e-foto'
+uci set firewall.@rule[-1].src='nuvem'
+uci set firewall.@rule[-1].dest='wan'
+uci set firewall.@rule[-1].proto='tcp'
+uci set firewall.@rule[-1].dest_port='554 80'
+uci set firewall.@rule[-1].ipset='cameras'
+uci set firewall.@rule[-1].target='ACCEPT'
+
+# Administração só pelo túnel, só a partir da gestão.
+uci add firewall rule >/dev/null
+uci set firewall.@rule[-1].name='admin-pelo-tunel'
+uci set firewall.@rule[-1].src='nuvem'
+uci set firewall.@rule[-1].src_ip='{{IP_GESTAO}}'
+uci set firewall.@rule[-1].proto='tcp'
+uci set firewall.@rule[-1].dest_port='22'
+uci set firewall.@rule[-1].target='ACCEPT'
+
+uci add firewall rule >/dev/null
+uci set firewall.@rule[-1].name='ping-pelo-tunel'
+uci set firewall.@rule[-1].src='nuvem'
+uci set firewall.@rule[-1].proto='icmp'
+uci set firewall.@rule[-1].target='ACCEPT'
+
+# Garantir o masquerade na WAN: as câmeras respondem ao gateway, não ao
+# roteador da operadora. (A zona wan do OpenWrt já vem com masq=1.)
+uci set firewall.@zone[1].masq='1'
+uci commit firewall
+
+# -----------------------------------------------------------------------------
+# 6) Tradução de endereços (netmap) via nftables
+# -----------------------------------------------------------------------------
+# O firewall4 não tem "netmap" no uci; usamos um trecho nftables que ele inclui.
+# [hipótese] sintaxe "dnat ip prefix to ip daddr map" exige nftables >= 1.0.
+# O script de hotplug regrava este arquivo quando a WAN recebe endereço.
+mkdir -p /etc/nftables.d /etc/hotplug.d/iface
+cat > /usr/sbin/atualiza-netmap <<'SCRIPT'
+#!/bin/sh
+# Descobre o /24 onde o gateway caiu e grava a tradução {{BLOCO_CAMERAS}} -> ele.
+. /lib/functions/network.sh
+network_get_ipaddr ip wan || { logger -t netmap "ainda sem endereco na WAN"; exit 1; }
+rede="${ip%.*}.0/24"
+case "$rede" in
+  10.200.*|10.201.*|10.202.*|10.203.*|172.30.*)
+    logger -t netmap "rede da casa ($rede) colide com as faixas da nuvem; a API precisa trocar o bloco"
+    exit 1 ;;
+esac
+cat > /etc/nftables.d/10-netmap-cameras.nft <<EOF
+chain netmap_cameras {
+	type nat hook prerouting priority dstnat - 1; policy accept;
+	iifname "nuvem" ip daddr {{BLOCO_CAMERAS}} dnat ip prefix to ip daddr map { {{BLOCO_CAMERAS}} : $rede }
+}
+EOF
+fw4 reload
+logger -t netmap "{{BLOCO_CAMERAS}} -> $rede"
+SCRIPT
+chmod +x /usr/sbin/atualiza-netmap
+
+# Observação: o nome da interface WireGuard no kernel é o nome da interface uci ("nuvem").
+
+cat > /etc/hotplug.d/iface/90-netmap-cameras <<'HOTPLUG'
+[ "$ACTION" = "ifup" ] && [ "$INTERFACE" = "wan" ] && /usr/sbin/atualiza-netmap
+HOTPLUG
+
+# Valor inicial (informado no gerador ou provisório), corrigido no primeiro ifup.
+cat > /etc/nftables.d/10-netmap-cameras.nft <<'EOF'
+chain netmap_cameras {
+	type nat hook prerouting priority dstnat - 1; policy accept;
+	iifname "nuvem" ip daddr {{BLOCO_CAMERAS}} dnat ip prefix to ip daddr map { {{BLOCO_CAMERAS}} : {{REDE_LOCAL}} }
+}
+EOF
+
+# -----------------------------------------------------------------------------
+# 7) Administração: SSH só pelo túnel, sem senha (chave da gestão), sem LuCI
+# -----------------------------------------------------------------------------
+uci set dropbear.@dropbear[0].Interface='nuvem'
+uci set dropbear.@dropbear[0].PasswordAuth='off'
+uci set dropbear.@dropbear[0].RootPasswordAuth='off'
+uci commit dropbear
+# A chave pública da gestão entra aqui (não é segredo).
+echo '{{SSH_CHAVE_GESTAO}}' > /etc/dropbear/authorized_keys
+chmod 600 /etc/dropbear/authorized_keys
+# Senha única do aparelho (guardada cifrada no nosso banco), para console local.
+printf '%s\n%s\n' '{{SENHA_ADMIN}}' '{{SENHA_ADMIN}}' | passwd root >/dev/null
+# Sem painel web: menos ataque.
+/etc/init.d/uhttpd stop 2>/dev/null || true
+/etc/init.d/uhttpd disable 2>/dev/null || true
+
+# -----------------------------------------------------------------------------
+# 8) Vigia do túnel
+# -----------------------------------------------------------------------------
+# A cada 2 min: sem aperto de mão há mais de 3 min -> derruba e sobe o túnel.
+cat > /usr/sbin/vigia-tunel <<'SCRIPT'
+#!/bin/sh
+ultimo=$(wg show nuvem latest-handshakes | awk '{print $2}')
+agora=$(date +%s)
+if [ -z "$ultimo" ] || [ "$ultimo" = "0" ] || [ $((agora - ultimo)) -gt 180 ]; then
+  logger -t vigia-tunel "sem aperto de mao ha mais de 3 min; reconectando"
+  ifdown nuvem; sleep 2; ifup nuvem
+fi
+SCRIPT
+chmod +x /usr/sbin/vigia-tunel
+( crontab -l 2>/dev/null | grep -v vigia-tunel; echo '*/2 * * * * /usr/sbin/vigia-tunel' ) | crontab -
+/etc/init.d/cron enable
+
+# -----------------------------------------------------------------------------
+# 9) Aplicar
+# -----------------------------------------------------------------------------
+logger -t gateway "{{SERIE}}: configuracao aplicada (modelo, nao testado)"
+/etc/init.d/network restart
+/etc/init.d/firewall restart
+/etc/init.d/dropbear restart

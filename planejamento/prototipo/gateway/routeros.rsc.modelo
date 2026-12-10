@@ -1,0 +1,178 @@
+# =============================================================================
+# Gateway MikroTik (RouterOS 7) — MODELO, NÃO TESTADO
+# =============================================================================
+# Gerado por prototipo/gateway/gerar.py. Os marcadores {{...}} são preenchidos
+# pelo gerador; um marcador que sobrar faz o gerador recusar a saída.
+#
+# Cliente/bloco nº {{N}} · série {{SERIE}} · gerado em {{DATA}}
+#   IP no túnel ........ {{IP_TUNEL}}  (o hub é 172.30.0.1)
+#   Bloco das câmeras .. {{BLOCO_CAMERAS}}  (o motor de IA só enxerga este)
+#
+# Como aplicar (bancada, 1 comando — ver README.md):
+#   /system reset-configuration no-defaults=yes skip-backup=yes run-after-reset=flash/gateway.rsc
+# O aparelho apaga tudo, reinicia e roda este arquivo do zero.
+#
+# Ligação física: porta ether1 num cabo do roteador do cliente. As portas
+# ether2 a ether5 ficam desligadas (ninguém na casa "pluga" nada nelas).
+#
+# [hipótese] marca comandos cuja sintaxe exata depende da versão do RouterOS 7
+# e precisa ser conferida no Teste 4 do laboratório.
+# =============================================================================
+
+# Dá tempo de as interfaces subirem depois do reset antes de configurar.
+:delay 15s
+
+# -----------------------------------------------------------------------------
+# 1) Identidade, relógio e fuso
+# -----------------------------------------------------------------------------
+# O nome aparece nos logs e na API; o relógio certo é obrigatório para o
+# WireGuard e para os registros de auditoria.
+/system identity set name="{{SERIE}}"
+/system clock set time-zone-autodetect=no time-zone-name={{FUSO}}
+/system ntp client set enabled=yes servers=a.st1.ntp.br,b.st1.ntp.br,c.st1.ntp.br
+
+# -----------------------------------------------------------------------------
+# 2) Portas: só ether1 fica ligada
+# -----------------------------------------------------------------------------
+/interface ethernet set [find where name~"ether[2-5]"] disabled=yes
+
+# -----------------------------------------------------------------------------
+# 3) Endereço na rede do cliente por DHCP
+# -----------------------------------------------------------------------------
+# O gateway pega um IP do roteador da casa, como qualquer aparelho. Quando o
+# endereço chega (bound=1), roda o script "atualiza-netmap" (bloco 6), que
+# descobre a rede da casa e ajusta a tradução das câmeras sozinho.
+/ip dhcp-client add interface=ether1 add-default-route=yes use-peer-dns=yes use-peer-ntp=no disabled=no \
+    script=":if (\$bound=1) do={ /system script run atualiza-netmap }"
+
+# -----------------------------------------------------------------------------
+# 4) Túnel WireGuard até a nossa nuvem
+# -----------------------------------------------------------------------------
+# O túnel SAI do cliente (UDP) e fica aberto com um "sinal de vida" a cada 25 s.
+# Por isso não é preciso abrir porta no roteador da casa e funciona atrás de
+# CGNAT e de internet 4G.
+# A chave privada só existe aqui e no gerador (nunca no repositório nem no banco).
+/interface wireguard add name=wg-nuvem private-key="{{WG_PRIVADA}}" comment="tunel para a nuvem"
+/interface wireguard peers add interface=wg-nuvem comment="hub" \
+    public-key="{{HUB_PUBKEY}}" \
+    endpoint-address={{HUB_HOST}} endpoint-port={{HUB_PORTA}} \
+    allowed-address=172.30.0.0/16 persistent-keepalive=25s
+# O IP do gateway no túnel. No hub o túnel aceita só {{IP_TUNEL}}/32 e o bloco
+# {{BLOCO_CAMERAS}}; aqui usamos /16 para criar a rota até a nuvem inteira.
+/ip address add address={{IP_TUNEL}}/16 interface=wg-nuvem comment="ip no tunel"
+
+# -----------------------------------------------------------------------------
+# 5) Listas usadas pelo firewall
+# -----------------------------------------------------------------------------
+# "gestao": de onde aceitamos administração (só pelo túnel).
+/ip firewall address-list add list=gestao address={{IP_GESTAO}} comment="gestao pela nuvem"
+# "cameras-liberadas": IPs REAIS das câmeras na casa. Começa vazia; a API
+# acrescenta cada câmera que o cliente escolhe no painel, pelo túnel:
+#   /ip firewall address-list add list=cameras-liberadas address=192.168.1.108
+
+# -----------------------------------------------------------------------------
+# 6) Tradução de endereços (netmap) — o coração do gateway
+# -----------------------------------------------------------------------------
+# O motor de IA pede 10.200.x.108; o gateway troca para 192.168.1.108 (a mesma
+# "casa" .108, na rede real). A regra nasce com a rede informada no gerador
+# ou um valor provisório, e o script abaixo a corrige quando o DHCP responde.
+# [hipótese] netmap com faixa "inicio-fim" em to-addresses (formato da wiki da
+# MikroTik); conferir se a versão aceita também prefixo /24.
+/ip firewall nat add chain=dstnat in-interface=wg-nuvem dst-address={{BLOCO_CAMERAS}} \
+    action=netmap to-addresses={{REDE_LOCAL_FAIXA}} comment="netmap-cameras"
+# As câmeras respondem ao gateway (que devolve pelo túnel), e não ao roteador
+# da operadora — sem isso o vídeo "some" no caminho de volta.
+/ip firewall nat add chain=srcnat src-address=172.30.0.0/16 out-interface=ether1 \
+    action=masquerade comment="cameras respondem ao gateway"
+
+# Script que descobre a rede da casa e ajusta o netmap.
+# Usa o /24 onde o próprio gateway caiu: em casa é a rede inteira; em empresa
+# com rede maior, é o pedaço onde ele foi ligado (docs/02, seção 3). Se for
+# outro pedaço, a API troca a regra pelo túnel.
+# [hipótese] operações "&", "|" e "in" com o tipo IP e a sintaxe source={...}
+# dentro de arquivo .rsc importado.
+/system script add name=atualiza-netmap policy=read,write,test source={
+    :local addr [/ip dhcp-client get [find where interface="ether1"] address]
+    :if ([:len $addr] = 0) do={ :log warning "netmap: ainda sem endereco DHCP"; :error "sem endereco" }
+    :local ip [:toip [:pick $addr 0 [:find $addr "/"]]]
+    :local inicio ($ip & 255.255.255.0)
+    :local fim ($inicio | 0.0.0.255)
+    :if (($inicio in 10.200.0.0/14) or ($inicio in 172.30.0.0/16)) do={
+        :log error "netmap: rede da casa colide com as faixas da nuvem; a API precisa trocar o bloco"
+        :error "colisao"
+    }
+    :local faixa ([:tostr $inicio] . "-" . [:tostr $fim])
+    /ip firewall nat set [find where comment="netmap-cameras"] to-addresses=$faixa
+    :log info ("netmap: {{BLOCO_CAMERAS}} -> " . $faixa)
+}
+
+# -----------------------------------------------------------------------------
+# 7) Firewall: só vídeo e foto, só das câmeras escolhidas
+# -----------------------------------------------------------------------------
+# Entrada no próprio gateway (administração):
+/ip firewall filter
+add chain=input connection-state=established,related action=accept comment="respostas"
+add chain=input connection-state=invalid action=drop comment="pacotes invalidos"
+add chain=input in-interface=wg-nuvem protocol=icmp action=accept comment="ping pelo tunel"
+add chain=input in-interface=wg-nuvem src-address-list=gestao protocol=tcp dst-port=22,8729 action=accept comment="admin so pelo tunel (SSH e API-SSL)"
+add chain=input in-interface=ether1 protocol=udp dst-port=68 action=accept comment="DHCP da casa"
+add chain=input action=drop comment="todo o resto: nada exposto na rede da casa nem na internet"
+# Passagem pelo gateway (túnel <-> casa):
+add chain=forward connection-state=established,related action=accept comment="respostas"
+add chain=forward connection-state=invalid action=drop comment="pacotes invalidos"
+add chain=forward in-interface=wg-nuvem out-interface=ether1 dst-address-list=cameras-liberadas \
+    protocol=tcp dst-port=554,80 action=accept comment="so video (554) e foto (80) das cameras escolhidas"
+add chain=forward action=drop comment="todo o resto: computador, impressora, celular da casa ficam inacessiveis"
+# Observação: o motor de IA deve pedir o RTSP em TCP (rtsp_transport=tcp);
+# vídeo por UDP não passa por esta regra.
+
+# -----------------------------------------------------------------------------
+# 8) Desligar o que não usamos (menos portas = menos ataque)
+# -----------------------------------------------------------------------------
+/ip service
+set telnet disabled=yes
+set ftp disabled=yes
+set www disabled=yes
+set www-ssl disabled=yes
+set api disabled=yes
+set winbox disabled=yes
+set ssh address={{IP_GESTAO}}/32
+# [hipótese] API-SSL exige um certificado instalado; gerar na bancada ou
+# trocar por SSH na Fase 1.
+set api-ssl address={{IP_GESTAO}}/32
+/ip ssh set strong-crypto=yes
+/ip dns set allow-remote-requests=no
+/ip proxy set enabled=no
+/ip socks set enabled=no
+/ip upnp set enabled=no
+/tool bandwidth-server set enabled=no
+/ip neighbor discovery-settings set discover-interface-list=none
+/tool mac-server set allowed-interface-list=none
+/tool mac-server mac-winbox set allowed-interface-list=none
+/tool mac-server ping set enabled=no
+
+# -----------------------------------------------------------------------------
+# 9) Vigia do túnel
+# -----------------------------------------------------------------------------
+# A cada 2 min: se não houve "aperto de mão" com o hub há mais de 3 min,
+# desliga e religa o par para forçar nova consulta de DNS e reconexão.
+# [hipótese] tipo e comparação do campo last-handshake.
+/system scheduler add name=vigia-tunel interval=2m start-time=startup on-event={
+    :local hs [/interface wireguard peers get [find where comment="hub"] last-handshake]
+    :if (([:len $hs] = 0) or ($hs > 3m)) do={
+        :log warning "tunel: sem aperto de mao ha mais de 3 min; reconectando"
+        /interface wireguard peers set [find where comment="hub"] disabled=yes
+        :delay 2s
+        /interface wireguard peers set [find where comment="hub"] disabled=no
+    }
+}
+
+# -----------------------------------------------------------------------------
+# 10) Usuário de administração único por aparelho
+# -----------------------------------------------------------------------------
+# A senha é única deste aparelho, gerada pelo gerador e guardada cifrada no
+# nosso banco. O usuário de fábrica "admin" é removido por último.
+/user add name={{USUARIO_ADMIN}} group=full password="{{SENHA_ADMIN}}" comment="gestao pela nuvem"
+/user remove [find where name="admin"]
+
+:log info "gateway {{SERIE}}: configuracao aplicada (modelo, nao testado)"

@@ -1,0 +1,1427 @@
+openapi: 3.1.0
+info:
+  title: API central — painel, gateway e SmartGuard
+  version: 0.1.0-rascunho
+  summary: Contrato da integração entre o painel, a API central e o motor de IA (SmartGuard).
+  description: |
+    Rascunho de 09/12/2026 para o MVP descrito em docs/07 e nos fluxos do docs/02 (seções 4 e 4.9).
+    Não é a API inteira: cobre só o que o painel e o SmartGuard precisam para conversar.
+
+    Regras que valem para todo o contrato:
+    - **O banco é a fonte da verdade.** A configuração do SmartGuard é *gerada* a partir do banco e o
+      SmartGuard a *busca* na API (mecanismo que já existe em `ai/app/detection/backend_config.py:26`).
+    - **Vídeo nunca passa pela API.** O ao vivo devolve só um link temporário do servidor de mídia.
+    - **Isolamento por cliente.** Todo recurso com dado de cliente carrega `clienteId`. Usuário de
+      cliente só enxerga o próprio `clienteId` (o token JWT traz esse valor e o banco reforça com RLS).
+    - **Três tipos de chamador:** o painel (JWT), o SmartGuard (chave de serviço no cabeçalho
+      `X-Service-Token`, como já faz `ai/app/security.py`) e o provedor de cobrança (webhook assinado).
+    - Dinheiro em **centavos** (inteiro). Datas em ISO 8601 **com fuso** (`date-time`).
+
+    Prefixos: rotas que já existem no backend do Gustavo mantêm o nome dele (`/company/...`,
+    `/internal/...`); rotas novas usam o mesmo prefixo com nomes em português. A extensão
+    `x-existe-no-smartguard` aponta onde a rota (ou a tabela) já existe no código dele;
+    `x-falta` resume o que precisa mudar.
+servers:
+  - url: https://api.exemplo.com.br/api
+    description: API central (backend Spring do Gustavo, proposta do docs/02 seção 4.9)
+tags:
+  - name: Autenticação
+  - name: Clientes
+  - name: Gateways
+  - name: Câmeras
+  - name: Funções da IA
+    description: Zonas, horários armados e regras por câmera. Fonte da configuração do SmartGuard.
+  - name: Interno (SmartGuard → API)
+    description: Chamadas que o SmartGuard faz na API, com chave de serviço.
+  - name: SmartGuard (API → motor)
+    description: Endpoints do próprio SmartGuard (Vision Service, porta 8090) que a API chama.
+  - name: Ocorrências
+  - name: Ao vivo
+  - name: Notificações
+  - name: Planos e cobrança
+  - name: Usuários e auditoria
+
+security:
+  - jwt: []
+
+paths:
+  # ---------------------------------------------------------------- Autenticação
+  /auth/login:
+    post:
+      tags: [Autenticação]
+      summary: Entrar no painel
+      description: Equipe interna (admin, suporte) precisa do segundo fator; o campo `codigo2fa` é obrigatório para esses papéis.
+      security: []
+      x-existe-no-smartguard: AuthController.java:35
+      x-falta: segundo fator para admin e suporte; limite de tentativas já existe.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, senha]
+              properties:
+                email: {type: string, format: email}
+                senha: {type: string, format: password}
+                codigo2fa: {type: string, pattern: '^[0-9]{6}$'}
+      responses:
+        '200':
+          description: Token emitido.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token: {type: string, description: 'JWT com `papel` e `clienteId` (nulo para equipe interna).'}
+                  expiraEm: {type: string, format: date-time}
+                  usuario: {$ref: '#/components/schemas/Usuario'}
+        '401': {$ref: '#/components/responses/NaoAutorizado'}
+  /auth/me:
+    get:
+      tags: [Autenticação]
+      summary: Quem sou eu
+      x-existe-no-smartguard: AuthController.java:45
+      responses:
+        '200':
+          description: Usuário do token.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Usuario'}
+
+  # ---------------------------------------------------------------- Clientes
+  /company/overview:
+    get:
+      tags: [Clientes]
+      summary: Números da visão geral do painel administrativo
+      x-existe-no-smartguard: CompanyController.java:55
+      responses:
+        '200':
+          description: Contadores.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  clientesAtivos: {type: integer}
+                  camerasMonitorando: {type: integer}
+                  camerasTotal: {type: integer}
+                  gatewaysOnline: {type: integer}
+                  gatewaysTotal: {type: integer}
+                  ocorrencias24h: {type: integer}
+                  taxaAlarmeFalso7d: {type: number, minimum: 0, maximum: 1}
+                  medianaSegundosAteAlerta: {type: number}
+                  receitaMensalCentavos: {type: integer}
+  /company/customers:
+    get:
+      tags: [Clientes]
+      summary: Listar clientes (só equipe interna)
+      x-existe-no-smartguard: CompanyController.java:74
+      parameters:
+        - {name: busca, in: query, schema: {type: string}}
+        - {name: status, in: query, schema: {$ref: '#/components/schemas/StatusCliente'}}
+        - {$ref: '#/components/parameters/Pagina'}
+      responses:
+        '200':
+          description: Página de clientes.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  itens: {type: array, items: {$ref: '#/components/schemas/Cliente'}}
+                  total: {type: integer}
+        '403': {$ref: '#/components/responses/Proibido'}
+    post:
+      tags: [Clientes]
+      summary: Cadastrar cliente
+      description: |
+        Cria o cliente com status `instalando`, a assinatura em `teste` e reserva o bloco de endereços
+        das câmeras (`10.200.N.0/24`). O aceite dos termos (LGPD) é registrado no primeiro acesso dele.
+      x-existe-no-smartguard: CompanyController.java:80
+      x-falta: tipo PF/PJ com validação de CPF/CNPJ, fuso horário, status no lugar de `active`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ClienteNovo'}
+      responses:
+        '201':
+          description: Cliente criado.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Cliente'}
+        '409': {description: 'CPF ou CNPJ já cadastrado.'}
+        '422': {$ref: '#/components/responses/Invalido'}
+  /company/customers/{clienteId}:
+    parameters:
+      - {$ref: '#/components/parameters/ClienteId'}
+    get:
+      tags: [Clientes]
+      summary: Ver um cliente
+      description: Usuário de cliente só pode pedir o próprio `clienteId`; outro valor devolve 404 (não 403, para não revelar que existe).
+      responses:
+        '200':
+          description: Cliente.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Cliente'}
+        '404': {$ref: '#/components/responses/NaoEncontrado'}
+    put:
+      tags: [Clientes]
+      summary: Alterar um cliente
+      description: Mudar `status` para `suspenso` ou `cancelado` pausa as câmeras no SmartGuard (`POST /streams/stop`).
+      x-existe-no-smartguard: CompanyController.java:87
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ClienteNovo'}
+      responses:
+        '200':
+          description: Cliente alterado.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Cliente'}
+
+  # ---------------------------------------------------------------- Gateways
+  /company/gateways:
+    get:
+      tags: [Gateways]
+      summary: Listar gateways
+      x-existe-no-smartguard: CompanyController.java:106
+      parameters:
+        - {name: status, in: query, schema: {$ref: '#/components/schemas/StatusGateway'}}
+        - {name: clienteId, in: query, schema: {type: integer}}
+      responses:
+        '200':
+          description: Gateways.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Gateway'}}
+  /company/gateways/preparar:
+    post:
+      tags: [Gateways]
+      summary: Preparar um gateway na bancada (docs/02, fluxo 4.1)
+      description: |
+        A API gera o par de chaves WireGuard, reserva o IP do túnel (`172.30.0.N`) e o bloco das câmeras
+        (`10.200.N.0/24`), cadastra o par no hub e devolve a configuração para o técnico aplicar com
+        **um comando**. A chave privada sai só nesta resposta, uma vez, e não é guardada pela API.
+        Pendente da Fase 1 (Teste 4 do laboratório): o modelo do aparelho e o formato do arquivo.
+      x-existe-no-smartguard: CompanyController.java:112 (cadastro simples com deviceKey)
+      x-falta: chaves WireGuard, IP do túnel, bloco /24, registro no hub, configuração gerada.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [numeroSerie, modelo]
+              properties:
+                numeroSerie: {type: string}
+                modelo: {type: string, examples: ['MikroTik hEX RB750Gr3']}
+                clienteId: {type: [integer, 'null'], description: 'Nulo = vai para o estoque.'}
+      responses:
+        '201':
+          description: Gateway reservado e configuração gerada.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  gateway: {$ref: '#/components/schemas/Gateway'}
+                  configuracao:
+                    type: string
+                    description: Arquivo pronto para aplicar (RouterOS ou OpenWrt), com a chave privada embutida.
+                  comando: {type: string, description: 'O comando único que o técnico roda na bancada.'}
+  /company/gateways/{gatewayId}:
+    parameters:
+      - {$ref: '#/components/parameters/GatewayId'}
+    get:
+      tags: [Gateways]
+      summary: Ver um gateway
+      responses:
+        '200':
+          description: Gateway.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Gateway'}
+    patch:
+      tags: [Gateways]
+      summary: Vincular a um cliente, registrar envio ou devolução
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                clienteId: {type: integer}
+                status: {$ref: '#/components/schemas/StatusGateway'}
+                codigoRastreio: {type: string}
+      responses:
+        '200':
+          description: Gateway alterado.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Gateway'}
+  /company/gateways/{gatewayId}/buscar-cameras:
+    parameters:
+      - {$ref: '#/components/parameters/GatewayId'}
+    post:
+      tags: [Gateways]
+      summary: Pedir ao gateway que procure câmeras na rede do cliente (docs/02, fluxo 4.3)
+      description: Busca ONVIF + portas comuns (554, 80, 8000, 37777), pelo túnel. Assíncrono; o resultado aparece em `GET .../dispositivos`. Pendente da Fase 1.
+      x-falta: tudo (rota nova).
+      responses:
+        '202': {description: 'Busca iniciada.'}
+        '409': {description: 'Gateway offline.'}
+  /company/gateways/{gatewayId}/dispositivos:
+    parameters:
+      - {$ref: '#/components/parameters/GatewayId'}
+    get:
+      tags: [Gateways]
+      summary: Aparelhos encontrados na rede do cliente
+      responses:
+        '200':
+          description: Câmeras IP, DVRs e NVRs encontrados.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Dispositivo'}}
+  /gateway/heartbeat:
+    post:
+      tags: [Gateways]
+      summary: O gateway avisa que está vivo e informa a rede que descobriu (docs/02, fluxo 4.2)
+      description: |
+        Chega **pelo túnel**. Serve para registrar a rede local e a versão; o estado online/offline
+        vem do último aperto de mão do WireGuard, lido no hub a cada minuto (sem handshake há 3 min = offline).
+      security:
+        - chaveGateway: []
+      x-existe-no-smartguard: GatewayDeviceController.java:23
+      x-falta: autenticar pelo túnel/chave; nenhuma rotina hoje marca o gateway como OFFLINE.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [numeroSerie]
+              properties:
+                numeroSerie: {type: string}
+                redeLocal: {type: string, examples: ['192.168.1.0/24']}
+                versaoSistema: {type: string}
+                versaoConfig: {type: integer}
+      responses:
+        '200':
+          description: Recebido. Se a versão de configuração estiver desatualizada, `atualizarConfig` vem verdadeiro.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  atualizarConfig: {type: boolean}
+                  conflitoDeRede: {type: boolean, description: 'Verdadeiro se a rede local colide com 10.200.0.0/14 ou 172.30.0.0/16.'}
+
+  # ---------------------------------------------------------------- Câmeras
+  /company/fabricantes-rtsp:
+    get:
+      tags: [Câmeras]
+      summary: Endereços de vídeo conhecidos por fabricante
+      description: Tabela `fabricantes_rtsp` do schema.sql. A API monta o endereço do **subfluxo** com ela.
+      x-falta: tabela nova (no código dele, o caminho é digitado ou fixo para Intelbras).
+      responses:
+        '200':
+          description: Modelos de endereço.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/FabricanteRtsp'}}
+  /company/cameras:
+    get:
+      tags: [Câmeras]
+      summary: Listar câmeras
+      x-existe-no-smartguard: CompanyController.java:119
+      parameters:
+        - {name: clienteId, in: query, schema: {type: integer}}
+        - {name: status, in: query, schema: {$ref: '#/components/schemas/StatusCamera'}}
+      responses:
+        '200':
+          description: Câmeras.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Camera'}}
+    post:
+      tags: [Câmeras]
+      summary: Cadastrar câmera e ligá-la no SmartGuard, num passo só (docs/02, 4.9 item a)
+      description: |
+        1. Grava a câmera com o endereço traduzido `10.200.N.x` e o caminho do subfluxo do fabricante.
+        2. Cifra a senha (chave fora do banco).
+        3. Escolhe o servidor do SmartGuard com vaga (capacidade medida no laboratório).
+        4. Chama `POST /streams/test` e, se der imagem, `POST /streams/start` nesse servidor.
+        O `identificador` é gerado pela API (ex.: `c37-cam3`), nunca digitado.
+      x-existe-no-smartguard: CompanyController.java:125 (cadastro), CameraController.java:66 e :96 (RTSP e start, só no app da loja)
+      x-falta: disparar test/start sozinho; host 10.200.N.x; subfluxo por fabricante; escolha de servidor.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CameraNova'}
+      responses:
+        '201':
+          description: Câmera criada e em `configurando` ou `monitorando`.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Camera'}
+        '422':
+          description: Sem imagem no teste (usuário/senha errados, subfluxo desligado ou codificação H.265).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Erro'}
+  /company/cameras/{cameraId}:
+    parameters:
+      - {$ref: '#/components/parameters/CameraId'}
+    get:
+      tags: [Câmeras]
+      summary: Ver uma câmera
+      responses:
+        '200':
+          description: Câmera.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Camera'}
+    patch:
+      tags: [Câmeras]
+      summary: Renomear, pausar ou retomar
+      description: '`status: pausada` chama `POST /streams/stop`; voltar para `monitorando` chama `POST /streams/start`.'
+      x-existe-no-smartguard: CameraController.java:96 e :102 (start/stop)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                nome: {type: string}
+                status: {type: string, enum: [monitorando, pausada]}
+      responses:
+        '200':
+          description: Câmera alterada.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Camera'}
+    delete:
+      tags: [Câmeras]
+      summary: Remover câmera (status `removida`, para o histórico continuar íntegro)
+      x-existe-no-smartguard: CameraController.java:59
+      responses:
+        '204': {description: 'Removida e parada no SmartGuard.'}
+  /company/cameras/{cameraId}/testar:
+    parameters:
+      - {$ref: '#/components/parameters/CameraId'}
+    post:
+      tags: [Câmeras]
+      summary: Testar a câmera agora e trazer uma foto
+      x-existe-no-smartguard: CameraController.java:75
+      responses:
+        '200':
+          description: Resultado do teste.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  sucesso: {type: boolean}
+                  mensagem: {type: string}
+                  fotoUrl: {type: string, format: uri, description: 'Link temporário (expira em minutos).'}
+
+  # ---------------------------------------------------------------- Funções da IA
+  /company/cameras/{cameraId}/zones:
+    parameters:
+      - {$ref: '#/components/parameters/CameraId'}
+    get:
+      tags: [Funções da IA]
+      summary: Zonas da câmera
+      x-existe-no-smartguard: CameraController.java:81
+      responses:
+        '200':
+          description: Zonas.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Zona'}}
+    put:
+      tags: [Funções da IA]
+      summary: Substituir as zonas da câmera
+      description: Grava no banco e sobe a `versao` da configuração do servidor do SmartGuard dessa câmera. Grava `zona.editar` na auditoria.
+      x-existe-no-smartguard: CameraController.java:87 (guarda um JSON solto em camera_zones)
+      x-falta: zonas como linhas (com nome e objetos), versão de configuração.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: array, items: {$ref: '#/components/schemas/Zona'}}
+      responses:
+        '200':
+          description: Zonas gravadas.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Zona'}}
+        '422': {$ref: '#/components/responses/Invalido'}
+  /company/cameras/{cameraId}/horarios:
+    parameters:
+      - {$ref: '#/components/parameters/CameraId'}
+    get:
+      tags: [Funções da IA]
+      summary: Horário armado da câmera (no fuso do cliente)
+      responses:
+        '200':
+          description: Faixas de horário.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Horario'}}
+    put:
+      tags: [Funções da IA]
+      summary: Substituir o horário armado
+      description: O horário é aplicado **pela API** na ingestão do evento (fora do horário o evento é descartado), então mudar o horário não exige recarregar o SmartGuard.
+      x-falta: tudo; hoje só existe o horário de funcionamento da loja (entities/Store.java:42).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: array, items: {$ref: '#/components/schemas/Horario'}}
+      responses:
+        '200': {description: 'Horário gravado.'}
+  /company/cameras/{cameraId}/regras:
+    parameters:
+      - {$ref: '#/components/parameters/CameraId'}
+    get:
+      tags: [Funções da IA]
+      summary: Regras de IA da câmera (objetos, sensibilidade, anti-repetição)
+      x-existe-no-smartguard: CompanyController.java:147 (regras de comportamento; a tabela behavior_rules já tem camera_id)
+      responses:
+        '200':
+          description: Regras.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegrasCamera'}
+    put:
+      tags: [Funções da IA]
+      summary: Alterar as regras de IA da câmera
+      description: |
+        Clientes só alteram `objetos` e `antiRepeticaoMinutos`; os limiares (`confiancaMinima`, `limiar`,
+        `tamanhoMinimo`) são da equipe interna. Os comportamentos avançados do SmartGuard (permanência,
+        ocultação etc.) ficam fora do MVP e, quando entrarem, sempre como "para revisão humana" (docs/06, 4.2).
+      x-existe-no-smartguard: CompanyController.java:160
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RegrasCamera'}
+      responses:
+        '200': {description: 'Regras gravadas e versão de configuração incrementada.'}
+        '403': {$ref: '#/components/responses/Proibido'}
+
+  # ---------------------------------------------------------------- Interno: SmartGuard → API
+  /internal/vision/config:
+    get:
+      tags: [Interno (SmartGuard → API)]
+      summary: Configuração completa de um servidor do SmartGuard, gerada do banco
+      description: |
+        O SmartGuard chama ao iniciar e a cada 20 s (o mesmo ciclo de cache de `backend_config.py`).
+        Se `versao` não mudou, a API responde 304 e o SmartGuard mantém o que tem. Ao reiniciar, é com
+        esta lista que o SmartGuard **retoma sozinho** as câmeras que lhe cabem.
+      security:
+        - servico: []
+      x-existe-no-smartguard: InternalStreamController.java:56 (remote-config) e InternalVisionConfigController.java:38 e :47 (zonas e regras, hoje separadas e globais)
+      x-falta: uma resposta por servidor, com regras por câmera e versão.
+      parameters:
+        - {name: servidor, in: query, required: true, schema: {type: string, examples: ['vid-01']}}
+        - {name: If-None-Match, in: header, schema: {type: string}, description: 'Versão que o SmartGuard já tem.'}
+      responses:
+        '200':
+          description: Configuração nova.
+          headers:
+            ETag: {schema: {type: string}, description: 'Igual a `versao`.'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConfigMotor'}
+        '304': {description: 'Nada mudou.'}
+        '401': {$ref: '#/components/responses/NaoAutorizado'}
+  /internal/vision/cameras/{cameraId}/zones:
+    parameters:
+      - {$ref: '#/components/parameters/CameraId'}
+    get:
+      tags: [Interno (SmartGuard → API)]
+      summary: Zonas de uma câmera (rota atual, mantida enquanto a /config não substitui)
+      security:
+        - servico: []
+      x-existe-no-smartguard: InternalVisionConfigController.java:38
+      responses:
+        '200':
+          description: Zonas no formato que o SmartGuard já lê (`zonesJson`).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  zonesJson: {type: string}
+  /internal/cameras/{cameraId}/rtsp-url:
+    parameters:
+      - {$ref: '#/components/parameters/CameraId'}
+    post:
+      tags: [Interno (SmartGuard → API)]
+      summary: Endereço RTSP com senha, decifrado na hora
+      description: Nunca é gravado em log, nem pela API nem pelo SmartGuard. Só responde para o servidor do SmartGuard dono da câmera.
+      security:
+        - servico: []
+      x-existe-no-smartguard: InternalStreamController.java:47
+      x-falta: conferir que o servidor que pede é o dono da câmera.
+      responses:
+        '200':
+          description: Endereço.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  rtspUrl: {type: string, examples: ['rtsp://usuario:***@10.200.37.108:554/cam/realmonitor?channel=1&subtype=1']}
+  /internal/cameras/{cameraId}/heartbeat:
+    parameters:
+      - {$ref: '#/components/parameters/CameraId'}
+    post:
+      tags: [Interno (SmartGuard → API)]
+      summary: Estado do vídeo da câmera (a cada 5 s)
+      description: Sem quadros há 3 min → câmera `sem_imagem` e ocorrência `camera_sem_imagem` (aviso ao cliente com atraso, para não avisar em quedas rápidas).
+      security:
+        - servico: []
+      x-existe-no-smartguard: InternalStreamController.java:36
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [estado]
+              properties:
+                estado: {type: string, enum: [RUNNING, RECONNECTING, ERROR, STOPPED]}
+                quadrosPorSegundo: {type: number}
+                mensagem: {type: string}
+      responses:
+        '200': {description: 'Recebido.'}
+  /internal/detections/ingest:
+    post:
+      tags: [Interno (SmartGuard → API)]
+      summary: Evento do SmartGuard vira ocorrência (docs/02, fluxo 4.6)
+      description: |
+        A API, nesta ordem: acha a câmera pelo `cameraIdentifier`; descarta se estiver fora do horário
+        armado ou dentro da janela de anti-repetição; grava a ocorrência; copia foto e clipe para o nosso
+        armazenamento (o SmartGuard não deve servir arquivos sem senha); notifica só os canais do cliente
+        dono da câmera.
+
+        **Idempotente:** reenviar o mesmo `idEventoMotor` devolve 200 com a ocorrência já gravada, sem
+        notificar de novo (coluna `id_evento_motor UNIQUE` do schema.sql).
+      security:
+        - servico: []
+      x-existe-no-smartguard: InternalDetectionController.java:32 (payload IngestDetectionRequest)
+      x-falta: idEventoMotor, horário armado, anti-repetição por câmera, cópia das evidências, notificação filtrada por cliente.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/EventoMotor'}
+      responses:
+        '201':
+          description: Ocorrência criada e notificações disparadas.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Ocorrencia'}
+        '200':
+          description: Evento repetido; nada foi notificado de novo.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Ocorrencia'}
+        '202':
+          description: Recebido e descartado (fora do horário armado ou anti-repetição).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  motivo: {type: string, enum: [fora_do_horario, anti_repeticao, camera_pausada]}
+        '401': {$ref: '#/components/responses/NaoAutorizado'}
+        '404': {description: 'cameraIdentifier desconhecido.'}
+
+  # ---------------------------------------------------------------- API → SmartGuard
+  /streams/test:
+    servers:
+      - url: http://vid-01.interno:8090
+        description: Servidor do SmartGuard (rede interna; nunca exposto à internet)
+    post:
+      tags: [SmartGuard (API → motor)]
+      summary: Testar um endereço RTSP
+      security:
+        - servico: []
+      x-existe-no-smartguard: ai/app/main.py:95
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PedidoStream'}
+      responses:
+        '200':
+          description: Resultado.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RespostaStream'}
+  /streams/start:
+    servers:
+      - url: http://vid-01.interno:8090
+    post:
+      tags: [SmartGuard (API → motor)]
+      summary: Começar a analisar uma câmera
+      security:
+        - servico: []
+      x-existe-no-smartguard: ai/app/main.py:106
+      x-falta: ler o subfluxo a 5 q/s (hoje o padrão é o fluxo principal).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PedidoStream'}
+      responses:
+        '200':
+          description: Resultado.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RespostaStream'}
+  /streams/stop:
+    servers:
+      - url: http://vid-01.interno:8090
+    post:
+      tags: [SmartGuard (API → motor)]
+      summary: Parar de analisar uma câmera
+      security:
+        - servico: []
+      x-existe-no-smartguard: ai/app/main.py:115
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cameraId]
+              properties:
+                cameraId: {type: integer, minimum: 1}
+      responses:
+        '200':
+          description: Resultado.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RespostaStream'}
+  /streams/{cameraId}/snapshot:
+    servers:
+      - url: http://vid-01.interno:8090
+    parameters:
+      - {$ref: '#/components/parameters/CameraId'}
+    get:
+      tags: [SmartGuard (API → motor)]
+      summary: Foto do último quadro analisado
+      description: A API busca e repassa ao painel por link temporário. O painel nunca chama o SmartGuard direto.
+      security:
+        - servico: []
+      x-existe-no-smartguard: ai/app/main.py:78
+      x-falta: hoje é aberto (sem token) e só aceita localhost; exigir X-Service-Token.
+      responses:
+        '200':
+          description: Imagem JPEG.
+          content:
+            image/jpeg: {}
+  /health:
+    servers:
+      - url: http://vid-01.interno:8090
+    get:
+      tags: [SmartGuard (API → motor)]
+      summary: Saúde do servidor do SmartGuard (a API consulta a cada minuto)
+      security: []
+      x-existe-no-smartguard: ai/app/main.py:61
+      responses:
+        '200': {description: 'Em pé.'}
+
+  # ---------------------------------------------------------------- Ocorrências
+  /company/alerts:
+    get:
+      tags: [Ocorrências]
+      summary: Histórico de ocorrências
+      description: Usuário de cliente recebe só as do próprio cliente. Ordenado da mais recente para a mais antiga.
+      x-existe-no-smartguard: CompanyController.java:138
+      parameters:
+        - {name: clienteId, in: query, schema: {type: integer}}
+        - {name: cameraId, in: query, schema: {type: integer}}
+        - {name: tipo, in: query, schema: {$ref: '#/components/schemas/TipoOcorrencia'}}
+        - {name: avaliacao, in: query, schema: {type: string, enum: [verdadeiro, falso, sem]}}
+        - {name: de, in: query, schema: {type: string, format: date-time}}
+        - {name: ate, in: query, schema: {type: string, format: date-time}}
+        - {$ref: '#/components/parameters/Pagina'}
+      responses:
+        '200':
+          description: Página de ocorrências.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  itens: {type: array, items: {$ref: '#/components/schemas/Ocorrencia'}}
+                  total: {type: integer}
+  /company/alerts/{ocorrenciaId}/avaliacao:
+    parameters:
+      - {$ref: '#/components/parameters/OcorrenciaId'}
+    put:
+      tags: [Ocorrências]
+      summary: Botão "verdadeiro / alarme falso"
+      description: É a métrica principal do piloto (≤ 1 alarme falso por câmera por semana). Grava `ocorrencia.avaliar` na auditoria.
+      x-existe-no-smartguard: tabela alert_feedback (V11__zones_rules_feedback.sql); AlertController.java:50 muda só o status
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [avaliacao]
+              properties:
+                avaliacao: {type: string, enum: [verdadeiro, falso]}
+                causa: {type: string, examples: ['Inseto na lente']}
+      responses:
+        '200':
+          description: Avaliação gravada.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Ocorrencia'}
+  /company/alerts/{ocorrenciaId}/midia:
+    parameters:
+      - {$ref: '#/components/parameters/OcorrenciaId'}
+    post:
+      tags: [Ocorrências]
+      summary: Links temporários da foto e do clipe
+      description: Links assinados que expiram em minutos. Nunca públicos. Depois de `apagarEm` (30 dias), 410.
+      x-falta: tudo; hoje a evidência é servida sem senha em /evidence (ai/app/main.py:39) e /api/evidence/files (EvidenceController.java:38).
+      responses:
+        '200':
+          description: Links.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MidiaTemporaria'}
+        '410': {description: 'Prazo de guarda vencido; foto e clipe já apagados.'}
+
+  # ---------------------------------------------------------------- Ao vivo
+  /company/cameras/{cameraId}/ao-vivo:
+    parameters:
+      - {$ref: '#/components/parameters/CameraId'}
+    post:
+      tags: [Ao vivo]
+      summary: Pedir para assistir uma câmera ao vivo
+      description: |
+        A API confere a permissão, grava `video.ver` na auditoria e devolve um link temporário do
+        **servidor de mídia** (MediaMTX ou go2rtc na nossa nuvem), que lê o subfluxo pelo túnel.
+        O vídeo vai do servidor de mídia direto ao navegador; **nunca passa pela API**.
+        `qualidade: principal` gasta 2 a 4 Mbps do upload do cliente [estimativa]; use só quando precisar de detalhe.
+        Pendente: teste 4.6 do laboratório.
+      x-existe-no-smartguard: CompanyController.java:233 (GET /company/gateways/{id}/live, que espera HLS publicado pelo gateway)
+      x-falta: servidor de mídia na nuvem, link assinado, auditoria.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                qualidade: {type: string, enum: [subfluxo, principal], default: subfluxo}
+      responses:
+        '200':
+          description: Link para o player.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AoVivo'}
+        '403': {$ref: '#/components/responses/Proibido'}
+        '409': {description: 'Câmera ou gateway offline.'}
+
+  # ---------------------------------------------------------------- Notificações
+  /company/customers/{clienteId}/notify:
+    parameters:
+      - {$ref: '#/components/parameters/ClienteId'}
+    get:
+      tags: [Notificações]
+      summary: Canais de alerta do cliente
+      x-existe-no-smartguard: CompanyController.java:211
+      responses:
+        '200':
+          description: Canais.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CanaisNotificacao'}
+    put:
+      tags: [Notificações]
+      summary: Ligar ou desligar Telegram e WhatsApp
+      description: WhatsApp tem custo por mensagem (tabela da Meta ainda não confirmada, docs/pendencias.md).
+      x-existe-no-smartguard: CompanyController.java:217
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CanaisNotificacao'}
+      responses:
+        '200': {description: 'Canais gravados.'}
+  /company/notificacoes:
+    get:
+      tags: [Notificações]
+      summary: Registro de envios (para medir o tempo até o alerta)
+      x-falta: tabela notificacoes do schema.sql (o código dele envia, mas não registra cada envio).
+      parameters:
+        - {name: clienteId, in: query, schema: {type: integer}}
+        - {name: status, in: query, schema: {type: string, enum: [pendente, enviada, falhou, ignorada]}}
+      responses:
+        '200':
+          description: Envios.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Notificacao'}}
+
+  # ---------------------------------------------------------------- Planos e cobrança
+  /company/plans:
+    get:
+      tags: [Planos e cobrança]
+      summary: Planos
+      x-existe-no-smartguard: CompanyController.java:61
+      responses:
+        '200':
+          description: Planos.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Plano'}}
+    post:
+      tags: [Planos e cobrança]
+      summary: Criar plano (só admin)
+      x-existe-no-smartguard: CompanyController.java:67
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Plano'}
+      responses:
+        '201': {description: 'Criado.'}
+  /company/subscriptions:
+    get:
+      tags: [Planos e cobrança]
+      summary: Assinaturas
+      x-existe-no-smartguard: CompanyController.java:169
+      responses:
+        '200':
+          description: Assinaturas.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Assinatura'}}
+    post:
+      tags: [Planos e cobrança]
+      summary: Criar assinatura
+      x-existe-no-smartguard: CompanyController.java:175
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Assinatura'}
+      responses:
+        '201': {description: 'Criada.'}
+  /company/subscriptions/{assinaturaId}/status:
+    parameters:
+      - {name: assinaturaId, in: path, required: true, schema: {type: integer}}
+    put:
+      tags: [Planos e cobrança]
+      summary: Mudar status da assinatura
+      description: '`inadimplente` por mais de N dias (a definir) suspende o cliente e pausa as câmeras.'
+      x-existe-no-smartguard: CompanyController.java:182
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status: {$ref: '#/components/schemas/StatusAssinatura'}
+      responses:
+        '200': {description: 'Alterado.'}
+  /company/invoices:
+    get:
+      tags: [Planos e cobrança]
+      summary: Cobranças
+      x-existe-no-smartguard: CompanyController.java:192
+      parameters:
+        - {name: clienteId, in: query, schema: {type: integer}}
+        - {name: status, in: query, schema: {$ref: '#/components/schemas/StatusCobranca'}}
+      responses:
+        '200':
+          description: Cobranças.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Cobranca'}}
+  /company/invoices/{cobrancaId}/pay:
+    parameters:
+      - {name: cobrancaId, in: path, required: true, schema: {type: integer}}
+    post:
+      tags: [Planos e cobrança]
+      summary: Marcar como paga à mão (até a cobrança automática da Fase 4)
+      x-existe-no-smartguard: CompanyController.java:205
+      responses:
+        '200': {description: 'Marcada como paga; grava `cobranca.baixa_manual` na auditoria.'}
+  /billing/webhook:
+    post:
+      tags: [Planos e cobrança]
+      summary: 'Aviso do provedor de cobrança (ex.: Asaas)'
+      description: |
+        **Só aceita com assinatura válida.** A API confere o cabeçalho de autenticação do provedor
+        contra o segredo guardado fora do repositório; sem isso, qualquer um marcaria fatura como paga.
+        Idempotente pelo `idExterno` do evento.
+      security:
+        - webhookCobranca: []
+      x-existe-no-smartguard: BillingWebhookController.java:22
+      x-falta: verificar a assinatura (hoje aceita qualquer chamada).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [evento, idExterno]
+              properties:
+                evento: {type: string, examples: ['PAYMENT_RECEIVED']}
+                idExterno: {type: string}
+                valorCentavos: {type: integer}
+                pagoEm: {type: string, format: date-time}
+      responses:
+        '200': {description: 'Processado (ou já processado antes).'}
+        '401': {description: 'Assinatura ausente ou inválida.'}
+
+  # ---------------------------------------------------------------- Usuários e auditoria
+  /auth/users:
+    get:
+      tags: [Usuários e auditoria]
+      summary: Usuários (só admin)
+      x-existe-no-smartguard: AuthController.java:50
+      responses:
+        '200':
+          description: Usuários.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Usuario'}}
+  /company/customer-users:
+    post:
+      tags: [Usuários e auditoria]
+      summary: Criar acesso para um cliente
+      description: Cria `cliente_dono` ou `cliente_leitura` preso a um `clienteId`. O convite vai por e-mail; a senha é escolhida pela pessoa.
+      x-existe-no-smartguard: CompanyController.java:226
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [clienteId, nome, email, papel]
+              properties:
+                clienteId: {type: integer}
+                nome: {type: string}
+                email: {type: string, format: email}
+                papel: {type: string, enum: [cliente_dono, cliente_leitura]}
+      responses:
+        '201':
+          description: Criado.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Usuario'}
+  /company/auditoria:
+    get:
+      tags: [Usuários e auditoria]
+      summary: Quem fez o quê
+      description: Só leitura. A tabela só recebe inserções (nem a API pode alterar ou apagar).
+      x-existe-no-smartguard: tabela audit_logs (V6__audit_logs.sql), sem rota no painel cloud/
+      parameters:
+        - {name: clienteId, in: query, schema: {type: integer}}
+        - {name: acao, in: query, schema: {type: string, examples: ['video.ver']}}
+        - {$ref: '#/components/parameters/Pagina'}
+      responses:
+        '200':
+          description: Registros.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/RegistroAuditoria'}}
+
+components:
+  securitySchemes:
+    jwt:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Painel. O token traz `papel` e `clienteId`; a API abre cada requisição de cliente com `SET LOCAL app.cliente_id` (RLS).
+    servico:
+      type: apiKey
+      in: header
+      name: X-Service-Token
+      description: SmartGuard ↔ API, nos dois sentidos. Uma chave por servidor do SmartGuard, vinda do .env (nunca o valor padrão do código).
+    chaveGateway:
+      type: apiKey
+      in: header
+      name: X-Gateway-Key
+      description: Gateway. Só aceita chamadas que chegam pelo túnel (origem 172.30.0.0/16) e cuja chave bate com o IP de túnel do aparelho.
+    webhookCobranca:
+      type: apiKey
+      in: header
+      name: asaas-access-token
+      description: '[hipótese] Nome do cabeçalho do Asaas; confirmar na documentação do provedor escolhido.'
+
+  parameters:
+    ClienteId: {name: clienteId, in: path, required: true, schema: {type: integer}}
+    GatewayId: {name: gatewayId, in: path, required: true, schema: {type: integer}}
+    CameraId: {name: cameraId, in: path, required: true, schema: {type: integer}}
+    OcorrenciaId: {name: ocorrenciaId, in: path, required: true, schema: {type: integer}}
+    Pagina: {name: pagina, in: query, schema: {type: integer, minimum: 1, default: 1}}
+
+  responses:
+    NaoAutorizado:
+      description: Sem token ou token inválido.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Erro'}
+    Proibido:
+      description: O papel do usuário não permite esta ação.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Erro'}
+    NaoEncontrado:
+      description: Não existe, ou é de outro cliente.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Erro'}
+    Invalido:
+      description: Dados inválidos.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Erro'}
+
+  schemas:
+    Erro:
+      type: object
+      properties:
+        codigo: {type: string, examples: ['zona_com_menos_de_3_pontos']}
+        mensagem: {type: string}
+
+    StatusCliente: {type: string, enum: [instalando, ativo, suspenso, cancelado]}
+    StatusGateway: {type: string, enum: [estoque, preparado, enviado, online, offline, devolucao, devolvido, perdido, defeito]}
+    StatusCamera: {type: string, enum: [configurando, monitorando, pausada, sem_imagem, removida]}
+    TipoOcorrencia: {type: string, enum: [pessoa_na_zona, camera_sem_imagem, gateway_offline]}
+    StatusAssinatura: {type: string, enum: [teste, ativa, inadimplente, cancelada]}
+    StatusCobranca: {type: string, enum: [pendente, paga, atrasada, cancelada, estornada]}
+
+    ClienteNovo:
+      type: object
+      required: [tipo, nome, documento, email]
+      properties:
+        tipo: {type: string, enum: [pf, pj]}
+        nome: {type: string}
+        documento: {type: string, pattern: '^([0-9]{11}|[0-9]{14})$', description: 'CPF ou CNPJ, só dígitos.'}
+        email: {type: string, format: email}
+        telefone: {type: string}
+        cidade: {type: string}
+        uf: {type: string, pattern: '^[A-Z]{2}$'}
+        fusoHorario: {type: string, default: America/Sao_Paulo}
+        planoId: {type: integer}
+        status: {$ref: '#/components/schemas/StatusCliente'}
+    Cliente:
+      allOf:
+        - $ref: '#/components/schemas/ClienteNovo'
+        - type: object
+          properties:
+            id: {type: integer}
+            documentoMascarado: {type: string, examples: ['•••.•••.123-45'], description: 'O painel mostra só este; o documento inteiro só para admin.'}
+            blocoCameras: {type: string, examples: ['10.200.37.0/24']}
+            aceiteTermosEm: {type: [string, 'null'], format: date-time}
+            criadoEm: {type: string, format: date-time}
+
+    Gateway:
+      type: object
+      properties:
+        id: {type: integer}
+        clienteId: {type: [integer, 'null'], description: 'Nulo = em estoque.'}
+        numeroSerie: {type: string}
+        modelo: {type: string}
+        status: {$ref: '#/components/schemas/StatusGateway'}
+        wgChavePublica: {type: string}
+        ipTunel: {type: string, examples: ['172.30.0.37']}
+        blocoCameras: {type: string, examples: ['10.200.37.0/24']}
+        redeLocal: {type: [string, 'null'], examples: ['192.168.1.0/24']}
+        ultimoHandshake: {type: [string, 'null'], format: date-time, description: 'Lido do hub WireGuard a cada minuto.'}
+        versaoSistema: {type: string}
+        versaoConfig: {type: integer}
+        codigoRastreio: {type: string}
+    Dispositivo:
+      type: object
+      properties:
+        id: {type: integer}
+        gatewayId: {type: integer}
+        mac: {type: string}
+        ipLocal: {type: string, examples: ['192.168.1.108']}
+        ipTraduzido: {type: string, examples: ['10.200.37.108']}
+        fabricanteProvavel: {type: string}
+        portasAbertas: {type: array, items: {type: integer}}
+    FabricanteRtsp:
+      type: object
+      properties:
+        id: {type: integer}
+        fabricante: {type: string, examples: [Intelbras]}
+        descricao: {type: string}
+        porta: {type: integer, default: 554}
+        caminhoSubfluxo: {type: string, examples: ['/cam/realmonitor?channel={canal}&subtype=1']}
+        caminhoPrincipal: {type: string}
+        caminhoFoto: {type: string}
+
+    CameraNova:
+      type: object
+      required: [clienteId, dispositivoId, nome, canal, usuario, senha]
+      properties:
+        clienteId: {type: integer}
+        dispositivoId: {type: integer, description: 'Aparelho encontrado pela busca do gateway.'}
+        fabricanteRtspId: {type: integer}
+        nome: {type: string, examples: ['Porta da loja']}
+        canal: {type: integer, minimum: 1}
+        usuario: {type: string, description: 'Recomendar um usuário só de visualização no gravador.'}
+        senha: {type: string, format: password, writeOnly: true, description: 'Cifrada antes de gravar; nunca volta em resposta.'}
+    Camera:
+      type: object
+      properties:
+        id: {type: integer}
+        clienteId: {type: integer}
+        dispositivoId: {type: integer}
+        identificador: {type: string, examples: ['c37-cam3'], description: 'Gerado pela API; é o cameraIdentifier do SmartGuard.'}
+        nome: {type: string}
+        canal: {type: integer}
+        status: {$ref: '#/components/schemas/StatusCamera'}
+        servidorVideo: {type: string, examples: ['vid-01']}
+        largura: {type: integer, examples: [640]}
+        altura: {type: integer, examples: [360]}
+        quadrosPorSegundo: {type: integer, default: 5}
+        ultimaImagemEm: {type: [string, 'null'], format: date-time}
+
+    Zona:
+      type: object
+      required: [nome, pontos]
+      properties:
+        id: {type: integer}
+        nome: {type: string, examples: ['Área armada']}
+        pontos:
+          type: array
+          minItems: 3
+          description: Polígono em coordenadas de 0 a 1, independentes da resolução.
+          items:
+            type: array
+            minItems: 2
+            maxItems: 2
+            items: {type: number, minimum: 0, maximum: 1}
+          examples:
+            - [[0.10, 0.55], [0.90, 0.55], [0.90, 1.00], [0.10, 1.00]]
+        objetos: {type: array, items: {type: string}, default: [person]}
+        tamanhoMinimo: {type: number, exclusiveMinimum: 0, exclusiveMaximum: 1, default: 0.01, description: 'Fração da imagem.'}
+        ativa: {type: boolean, default: true}
+    Horario:
+      type: object
+      required: [diaSemana, inicio, fim]
+      description: Se `fim` < `inicio`, atravessa a meia-noite (19:00 → 07:00).
+      properties:
+        diaSemana: {type: integer, minimum: 0, maximum: 6, description: '0 = domingo.'}
+        inicio: {type: string, pattern: '^[0-2][0-9]:[0-5][0-9]$', examples: ['19:00']}
+        fim: {type: string, pattern: '^[0-2][0-9]:[0-5][0-9]$', examples: ['07:00']}
+    RegrasCamera:
+      type: object
+      properties:
+        objetos:
+          type: object
+          properties:
+            pessoa: {type: boolean, default: true}
+            veiculo: {type: boolean, default: false}
+            animal: {type: boolean, default: false}
+        confiancaMinima: {type: number, minimum: 0, maximum: 1, default: 0.6}
+        limiar: {type: number, minimum: 0, maximum: 1, default: 0.72}
+        antiRepeticaoMinutos: {type: integer, minimum: 0, maximum: 60, default: 2}
+        comportamentosAvancados:
+          type: array
+          description: 'Códigos do catálogo do SmartGuard (ex.: UNUSUAL_DWELL). Fora do MVP.'
+          items: {type: string}
+
+    ConfigMotor:
+      type: object
+      description: Tudo o que um servidor do SmartGuard precisa, gerado do banco.
+      properties:
+        versao: {type: string, examples: ['vid-01-000142']}
+        servidor: {type: string}
+        geradoEm: {type: string, format: date-time}
+        cameras:
+          type: array
+          items:
+            type: object
+            properties:
+              cameraId: {type: integer}
+              identificador: {type: string}
+              clienteId: {type: integer}
+              rtspSemSenha: {type: string, examples: ['rtsp://10.200.37.108:554/cam/realmonitor?channel=1&subtype=1'], description: 'A senha é pedida em /internal/cameras/{id}/rtsp-url.'}
+              largura: {type: integer}
+              altura: {type: integer}
+              quadrosPorSegundo: {type: integer}
+              zonas: {type: array, items: {$ref: '#/components/schemas/Zona'}}
+              regras: {$ref: '#/components/schemas/RegrasCamera'}
+
+    EventoMotor:
+      type: object
+      required: [idEventoMotor, cameraIdentifier, alertType, ocorridoEm]
+      description: |
+        Campos do `IngestDetectionRequest` atual do SmartGuard, mais os que faltam
+        (`idEventoMotor`, `ocorridoEm`, `zona`, `caixa`). `simulated` precisa ser falso em produção.
+      properties:
+        idEventoMotor: {type: string, description: 'Único por evento; garante que reenviar não duplica.'}
+        cameraIdentifier: {type: string, maxLength: 60}
+        alertType: {type: string, examples: [PERSON_IN_ZONE]}
+        priority: {type: string, enum: [LOW, MEDIUM, HIGH, CRITICAL]}
+        description: {type: string, maxLength: 500}
+        confidence: {type: number, minimum: 0, maximum: 1}
+        simulated: {type: boolean, default: false}
+        ocorridoEm: {type: string, format: date-time}
+        zona: {type: string}
+        objeto: {type: string, examples: [person]}
+        caixa:
+          type: array
+          description: Caixa da detecção (x, y, largura, altura), de 0 a 1.
+          items: {type: number}
+          minItems: 4
+          maxItems: 4
+        evidenceUrl: {type: string, maxLength: 1000, description: 'A API copia o arquivo e deixa de depender do SmartGuard.'}
+        evidenceClipUrl: {type: string, maxLength: 1000}
+
+    Ocorrencia:
+      type: object
+      properties:
+        id: {type: integer}
+        clienteId: {type: integer}
+        cameraId: {type: [integer, 'null']}
+        gatewayId: {type: [integer, 'null']}
+        tipo: {$ref: '#/components/schemas/TipoOcorrencia'}
+        zona: {type: string}
+        objeto: {type: string}
+        confianca: {type: number}
+        inicio: {type: string, format: date-time}
+        segundosAteAlerta: {type: number, description: 'Da detecção ao primeiro envio. Meta < 10 s.'}
+        avaliacao: {type: [string, 'null'], enum: [verdadeiro, falso, null]}
+        causa: {type: string}
+        apagarEm: {type: string, format: date-time, description: 'Prazo de guarda (30 dias, LGPD).'}
+    MidiaTemporaria:
+      type: object
+      properties:
+        fotoUrl: {type: string, format: uri}
+        clipeUrl: {type: [string, 'null'], format: uri}
+        expiraEm: {type: string, format: date-time}
+    AoVivo:
+      type: object
+      properties:
+        url: {type: string, format: uri, description: 'Link assinado do servidor de mídia.'}
+        protocolo: {type: string, enum: [webrtc-whep, hls]}
+        qualidade: {type: string, enum: [subfluxo, principal]}
+        expiraEm: {type: string, format: date-time}
+        auditoriaId: {type: integer, description: 'Registro `video.ver` criado para este acesso.'}
+
+    CanaisNotificacao:
+      type: object
+      properties:
+        telegram:
+          type: object
+          properties:
+            ativo: {type: boolean}
+            chatIds: {type: array, items: {type: integer}}
+        whatsapp:
+          type: object
+          properties:
+            ativo: {type: boolean}
+            telefone: {type: string, pattern: '^\+55[0-9]{10,11}$'}
+        email:
+          type: object
+          properties:
+            ativo: {type: boolean}
+    Notificacao:
+      type: object
+      properties:
+        id: {type: integer}
+        ocorrenciaId: {type: integer}
+        usuarioId: {type: integer}
+        canal: {type: string, enum: [telegram, push, email, whatsapp]}
+        status: {type: string, enum: [pendente, enviada, falhou, ignorada]}
+        enviadaEm: {type: [string, 'null'], format: date-time}
+        erro: {type: string}
+
+    Plano:
+      type: object
+      properties:
+        id: {type: integer}
+        nome: {type: string, examples: ['B · pacote']}
+        precoCentavos: {type: integer, examples: [14900]}
+        camerasIncluidas: {type: integer, examples: [4]}
+        precoCameraExtraCentavos: {type: integer, examples: [2900]}
+        ativo: {type: boolean}
+    Assinatura:
+      type: object
+      properties:
+        id: {type: integer}
+        clienteId: {type: integer}
+        planoId: {type: integer}
+        status: {$ref: '#/components/schemas/StatusAssinatura'}
+        precoCentavos: {type: integer, description: 'Preço negociado.'}
+        adesaoCentavos: {type: integer}
+        diaVencimento: {type: integer, minimum: 1, maximum: 28}
+        inicio: {type: string, format: date}
+        fidelidadeAte: {type: [string, 'null'], format: date}
+        idExterno: {type: string}
+    Cobranca:
+      type: object
+      properties:
+        id: {type: integer}
+        assinaturaId: {type: integer}
+        clienteId: {type: integer}
+        valorCentavos: {type: integer}
+        vencimento: {type: string, format: date}
+        status: {$ref: '#/components/schemas/StatusCobranca'}
+        forma: {type: [string, 'null'], enum: [pix, pix_automatico, cartao, boleto, null]}
+        pagoEm: {type: [string, 'null'], format: date-time}
+        idExterno: {type: string}
+
+    Usuario:
+      type: object
+      properties:
+        id: {type: integer}
+        clienteId: {type: [integer, 'null'], description: 'Nulo para equipe interna.'}
+        nome: {type: string}
+        email: {type: string, format: email}
+        papel: {type: string, enum: [admin, suporte, cliente_dono, cliente_leitura]}
+        doisFatoresAtivo: {type: boolean}
+        ultimoAcesso: {type: [string, 'null'], format: date-time}
+    RegistroAuditoria:
+      type: object
+      properties:
+        id: {type: integer}
+        usuarioId: {type: [integer, 'null']}
+        clienteId: {type: [integer, 'null']}
+        acao: {type: string, examples: ['video.ver', 'zona.editar', 'gateway.preparar', 'ocorrencia.avaliar']}
+        entidade: {type: string}
+        entidadeId: {type: integer}
+        detalhes: {type: object}
+        ip: {type: string}
+        criadoEm: {type: string, format: date-time}
+
+    PedidoStream:
+      type: object
+      required: [cameraId]
+      description: Formato atual do SmartGuard (`StreamRequest`, ai/app/main.py:42).
+      properties:
+        cameraId: {type: integer, minimum: 1}
+        cameraIdentifier: {type: string}
+        rtspUrl: {type: string}
+    RespostaStream:
+      type: object
+      properties:
+        success: {type: boolean}
+        message: {type: string}

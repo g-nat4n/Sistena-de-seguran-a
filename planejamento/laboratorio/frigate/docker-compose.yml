@@ -1,0 +1,22 @@
+# Teste de bancada — Frigate rodando no computador de vocês.
+# Uso: copie .env.exemplo para .env, preencha a senha da câmera e rode
+#   docker compose up -d
+# Interface: https://localhost:8971  (o usuário e a senha iniciais aparecem em: docker logs frigate)
+
+services:
+  frigate:
+    container_name: frigate
+    image: ghcr.io/blakeblackshear/frigate:stable
+    restart: unless-stopped
+    shm_size: "256mb"            # sobra para até ~8 câmeras em 640x360
+    env_file: .env
+    volumes:
+      - ./config:/config
+      - ./midia:/media/frigate
+      - type: tmpfs
+        target: /tmp/cache
+        tmpfs:
+          size: 1000000000
+    ports:
+      - "8971:8971"              # interface web com login
+      - "127.0.0.1:5000:5000"    # API sem login, usada pelo medir.py — presa ao próprio computador, nunca exponha

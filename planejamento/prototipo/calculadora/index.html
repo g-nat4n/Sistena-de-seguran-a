@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calculadora de viabilidade</title>
+<meta name="claude:search" content="Calculadora interativa de viabilidade para um serviço por assinatura de alertas com IA em câmeras de segurança. Ajuste vCPU por câmera, preço do servidor, número de clientes, plano, impostos, suporte e gateway e veja margem por cliente, custo por câmera, ponto de equilíbrio e retorno do gateway. Painel escuro com gráfico de margem por número de clientes nos cenários otimista, médio e pessimista.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Syne:wght@700;800&display=swap">
+<style>
+/* VOICE work: ferramenta de conta para os fundadores, sóbria e exata
+   IDEA a planilha do docs/05 virada em painel de controle: cada premissa com sua etiqueta de confiança
+   PICTURE gráfico de margem por cliente × número de clientes, três cenários de vCPU, o ponto atual marcado
+   COLOUR faixa azul-marinho #0b1120 no topo; verde margem positiva, vermelho prejuízo, âmbar hipótese
+   TYPE Syne nos números grandes e títulos + Manrope no texto (identidade do painel)
+   LAYOUT topo: conclusão + 5 números; abaixo, entradas à esquerda e gráfico + conta passo a passo à direita; no celular empilha */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0b1120);--ink:light-dark(#0e1726,#f1f5f9);--mut:light-dark(#566275,#94a3b8);
+--card:light-dark(#f4f6fa,#151e30);--card2:light-dark(#e9eef5,#1b2740);--line:light-dark(#dbe2ec,#263449);
+--ok:light-dark(#15803d,#22c55e);--bad:light-dark(#c62828,#ef4444);--warn:light-dark(#b45309,#f59e0b);--blue:light-dark(#1d5fd6,#3b82f6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Syne,Manrope,sans-serif;margin:0;line-height:1.08;letter-spacing:-.01em}
+h1{font-size:clamp(26px,3.4vw,42px);text-wrap:balance;max-width:24ch}
+h2{font-size:19px;margin-bottom:10px}
+button,input,select{font:inherit;color:inherit}
+.top{background:#0b1120;color:#f1f5f9;padding:clamp(22px,3vw,40px) max(4vw,16px) 22px}
+.top p{color:#a9b6c8;margin:10px 0 0;max-width:72ch}
+.outs{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:20px}
+.out{background:#151e30;border:1px solid #263449;border-radius:12px;padding:12px 14px}
+.out span{font-size:13px;color:#a9b6c8}
+.out b{display:block;font:800 clamp(24px,2.6vw,32px)/1.15 Syne,sans-serif;white-space:nowrap}
+.out small{font-size:12px;color:#8796ab}
+.pos{color:#22c55e}.neg{color:#ef4444}
+.wrap{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:18px;padding:18px max(4vw,16px) 50px;max-width:1360px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.grp{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
+.grp:first-of-type{border:0;margin:0;padding:0}
+.grp h3{font-size:13px;margin:0 0 8px;color:var(--mut);font-weight:700}
+.f{display:grid;gap:4px;margin-bottom:10px;font-size:13px;font-weight:600;color:var(--mut)}
+.f .l{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}
+.f .l b{color:var(--ink);font-weight:700;white-space:nowrap}
+input[type=number],select{background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:7px 10px;font-size:16px;min-height:40px;width:100%}
+input[type=range]{width:100%;accent-color:#22c55e;min-height:28px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--bg);border-radius:99px;padding:6px 12px;min-height:36px;cursor:pointer;font-weight:600;font-size:13px}
+.chip.on{background:#22c55e;border-color:#22c55e;color:#06210f}
+.chip:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.t{display:inline-block;font-size:11px;font-weight:700;border-radius:99px;padding:1px 7px;white-space:nowrap}
+.t.h{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
+.t.a{background:color-mix(in srgb,var(--blue) 15%,transparent);color:var(--blue)}
+.t.e{background:var(--card2);color:var(--mut)}
+.t.c{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}
+.warn{border:1px dashed var(--warn);background:color-mix(in srgb,var(--warn) 12%,transparent);border-radius:10px;padding:10px 12px;font-size:14px;margin-bottom:14px}
+.warn b{color:var(--warn)}
+.fig{position:relative;height:340px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.fig text{font-family:Manrope,sans-serif;font-size:12px;fill:var(--mut);paint-order:stroke;stroke:var(--card);stroke-width:4px}
+.leg{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mut);margin-top:6px}
+.leg i{display:inline-block;width:18px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+.sep{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:14px}
+.sep div{border-left:3px solid var(--line);padding-left:10px}
+.sep span{font-size:12px;color:var(--mut);font-weight:700}
+.sep b{display:block;font:800 20px/1.2 Syne,sans-serif;white-space:nowrap}
+.sep small{font-size:12px;color:var(--mut)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:12px;color:var(--mut)}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.tot td{font-weight:800;border-bottom:2px solid var(--ink)}
+.mut{color:var(--mut)}
+.right{display:grid;gap:18px;align-content:start}
+.bar{display:none}
+@media (max-width:980px){.wrap{grid-template-columns:minmax(0,1fr)}.sep{grid-template-columns:repeat(2,minmax(0,1fr))}.bar{display:flex;position:sticky;top:0;z-index:5;justify-content:space-between;gap:10px;background:#0b1120;color:#f1f5f9;padding:8px max(4vw,16px);font-size:14px;border-bottom:1px solid #263449}.bar b{font-family:Syne,sans-serif}}
+@media (max-width:600px){table{font-size:13px}td,th{padding:6px 4px}.fig{height:280px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1 id="tit">Calculando…</h1>
+  <p id="sub">Todas as premissas vêm do docs/05-custos-e-viabilidade.md, com a mesma etiqueta de confiança. Mude as entradas e veja a conta refeita.</p>
+  <div class="outs" id="outs"></div>
+</header>
+<div class="bar" id="bar"></div>
+<div class="wrap">
+  <section class="card" aria-label="Entradas">
+    <div class="grp"><h3>Cenário (preenche tudo de uma vez, como a seção 4)</h3>
+      <div class="chips" id="cen"></div></div>
+    <div class="grp"><h3>Processamento de vídeo</h3>
+      <label class="f"><span class="l">vCPU por câmera <span class="t h">hipótese</span></span><input type="number" id="vcpu" step="0.01" min="0.05" max="2"></label>
+      <label class="f"><span class="l">vCPU úteis por VPS (4 vCPU / 8 GB) <span class="t a">anúncio</span></span><input type="number" id="uteis" step="0.5" min="1"></label>
+      <label class="f"><span class="l">Preço do VPS de vídeo (R$/mês) <span class="t a">anúncio</span></span><input type="number" id="vps" step="1" min="0"></label>
+      <label class="f"><span class="l">Câmeras por servidor GPU <span class="t h">hipótese</span></span><input type="number" id="gcap" step="10" min="10"></label>
+      <label class="f"><span class="l">Preço do servidor GPU (R$/mês) <span class="t c">confirmado</span></span><input type="number" id="gpu" step="10" min="0"></label>
+      <label class="f"><span class="l">Estrutura de vídeo</span><select id="modo"><option value="doc">Como no docs/05: até 100 câmeras VPS, acima GPU</option><option value="vps">Só VPS</option><option value="barato">A mais barata das duas</option></select></label>
+    </div>
+    <div class="grp"><h3>Clientes e preço</h3>
+      <label class="f"><span class="l">Clientes <b id="v-n"></b></span><input type="range" id="n" min="1" max="1000" step="1"></label>
+      <label class="f"><span class="l">Câmeras por cliente <b id="v-cc"></b></span><input type="range" id="cc" min="1" max="32" step="1"></label>
+      <label class="f"><span class="l">Plano</span><select id="plano">
+        <option value="A">A · R$ 59 por câmera, mínimo de 2 (hipótese, seção 7)</option>
+        <option value="B">B · R$ 149 até 4 câmeras + R$ 29 por extra (hipótese)</option>
+        <option value="C">C · R$ 89 até 2 câmeras (hipótese)</option>
+        <option value="R">Briefing · R$ 100/mês (seção 4)</option>
+        <option value="V">Código do SmartGuard (V14): R$ 100 / 299 / 899</option></select></label>
+      <label class="f"><span class="l">Forma de pagamento</span><select id="pag"><option value="mensal">Mensal</option><option value="anual">Anual à vista, 15% de desconto</option></select></label>
+    </div>
+    <div class="grp"><h3>Despesas por cliente</h3>
+      <label class="f"><span class="l">Simples Nacional <b id="v-imp"></b> <span class="t e">confirmar com contador</span></span><input type="range" id="imp" min="6" max="15.5" step="0.5"></label>
+      <label class="f"><span class="l">Taxa de cobrança (R$ por mensalidade) <span class="t a">anúncio · Asaas</span></span><input type="number" id="taxa" step="0.1" min="0"></label>
+      <label class="f"><span class="l">Inadimplência <b id="v-inad"></b> <span class="t e">estimativa</span></span><input type="range" id="inad" min="0" max="15" step="1"></label>
+      <label class="f"><span class="l">Alertas por WhatsApp por dia (0 = só Telegram/push) <span class="t e">R$ 0,035 cada</span></span><input type="number" id="wa" step="1" min="0"></label>
+      <label class="f"><span class="l">Suporte (min por cliente por mês) <span class="t e">estimativa</span></span><input type="number" id="sup" step="1" min="0"></label>
+      <label class="f"><span class="l">Valor da hora de suporte (R$) <span class="t e">estimativa</span></span><input type="number" id="hora" step="1" min="0"></label>
+    </div>
+    <div class="grp"><h3>Gateway</h3>
+      <label class="f"><span class="l">Custo entregue (equipamento + frete + preparo)</span><select id="gw">
+        <option value="195">R$ 195 · Xiaomi 4A Gigabit (anúncio)</option><option value="200">R$ 200 · cenário otimista da seção 4</option><option value="250">R$ 250 · Cudy WR3000 (anúncio)</option><option value="300">R$ 300 · MikroTik hEX seminovo</option><option value="500">R$ 500 · MikroTik hEX novo</option></select></label>
+      <label class="f"><span class="l">Modalidade</span><select id="mod"><option value="comodato">Comodato, sem adesão</option><option value="adesao">Comodato + adesão de R$ 149</option></select></label>
+      <label class="f"><span class="l">Amortizar o gateway em (meses)</span><select id="amort"><option value="12">12</option><option value="24">24</option></select></label>
+    </div>
+    <div class="grp"><h3>Empresa</h3>
+      <label class="f"><span class="l">Custos fixos da empresa (R$/mês) <span class="t e">estimativa</span></span><input type="number" id="emp" step="100" min="0"></label>
+    </div>
+    <button class="chip" id="reset" type="button">Voltar ao cenário médio</button>
+  </section>
+  <div class="right">
+    <section class="card">
+      <h2 id="ctit">Margem por cliente conforme a base cresce</h2>
+      <div class="warn"><b>Hipótese.</b> Quantas câmeras cabem num servidor só vale depois do teste 4.10 do laboratório. O SmartGuard como está hoje lê o fluxo principal e deve custar acima do pessimista (docs/05, seção 2). Não use estes números para vender.</div>
+      <div class="fig" id="fig"><svg id="svg" role="img" aria-label="Gráfico da margem de contribuição por cliente em função do número de clientes"></svg></div>
+      <div class="leg"><span><i style="background:#22c55e"></i>Otimista · 0,15 vCPU</span><span><i style="background:#3b82f6"></i>Médio · 0,25 vCPU</span><span><i style="background:#ef4444"></i>Pessimista · 0,50 vCPU</span><span>O ponto marca a sua escolha atual.</span></div>
+      <div class="sep" id="sep"></div>
+    </section>
+    <section class="card">
+      <h2>Como chegamos nisso</h2>
+      <div class="scroll"><table id="conta"></table></div>
+      <p class="mut" style="font-size:13px;margin:10px 0 0" id="nota"></p>
+    </section>
+  </div>
+</div>
+
+<script>
+/* modelo puro: mesmas fórmulas do docs/05, seção 3.4 e seção 4 */
+const PRESETS={
+ otimista:{vcpu:.15,gcap:250,imp:6,taxa:2,inad:3,wa:0,sup:10,gw:200,amort:24},
+ medio:{vcpu:.25,gcap:150,imp:6,taxa:3,inad:5,wa:0,sup:15,gw:300,amort:24},
+ pessimista:{vcpu:.5,gcap:80,imp:15.5,taxa:3.5,inad:8,wa:10,sup:30,gw:300,amort:12}
+};
+const BASE={uteis:3,vps:90,gpu:1140,modo:'doc',n:50,cc:2,plano:'R',pag:'mensal',hora:40,mod:'comodato',emp:3000,gbPreco:.038,gbCam:1.1,waPreco:.035,adesao:149};
+function baseFixa(cams){return cams<=10?20:cams<=100?85:cams<=500?300:500}
+function infra(p,cams){
+ const porVPS=Math.max(1,Math.floor(p.uteis/p.vcpu+1e-9));
+ const nVPS=Math.ceil(cams/porVPS),nGPU=Math.ceil(cams/p.gcap);
+ const cVPS=nVPS*p.vps,cGPU=nGPU*p.gpu;
+ let usaGPU=p.modo==='doc'?cams>100:p.modo==='barato'?cGPU<cVPS:false;
+ const video=usaGPU?cGPU:cVPS,arquivos=cams*p.gbCam*p.gbPreco,base=baseFixa(cams);
+ return {porVPS,nVPS,nGPU,cVPS,cGPU,usaGPU,video,arquivos,base,total:base+video+arquivos,porCam:(base+video+arquivos)/cams,varCam:(video+arquivos)/cams};
+}
+function preco(p){
+ const n=p.cc;
+ if(p.plano==='A')return {v:Math.max(2,n)*59,aviso:''};
+ if(p.plano==='B')return {v:149+Math.max(0,n-4)*29,aviso:''};
+ if(p.plano==='C')return {v:89,aviso:n>2?'O plano C só vai até 2 câmeras; a conta usa R$ 89 mesmo assim.':''};
+ if(p.plano==='R')return {v:100,aviso:n!==2?'O R$ 100 do briefing foi pensado para 2 câmeras.':''};
+ if(n<=2)return {v:100,aviso:''};if(n<=8)return {v:299,aviso:''};if(n<=32)return {v:899,aviso:''};
+ return {v:899,aviso:'O código do SmartGuard não tem plano acima de 32 câmeras.'};
+}
+function modelo(p,N){
+ N=N||p.n;const cams=N*p.cc,inf=infra(p,cams),pr=preco(p),anual=p.pag==='anual';
+ const receita=anual?pr.v*.85:pr.v;
+ const impostos=receita*p.imp/100,taxa=anual?p.taxa/12:p.taxa,inad=anual?0:receita*p.inad/100;
+ const servidor=p.cc*inf.porCam,notif=p.wa*30*p.waPreco,suporte=p.sup/60*p.hora;
+ const antes=receita-impostos-taxa-inad-servidor-notif-suporte;
+ const gwLiq=Math.max(0,p.gw-(p.mod==='adesao'?p.adesao:0));
+ const parcela=gwLiq/p.amort,margem=antes-parcela;
+ let payback=antes>0?gwLiq/antes:Infinity;
+ if(anual&&antes>0&&antes*12>=gwLiq)payback=0;
+ return {N,cams,inf,pr,receita,impostos,taxa,inad,servidor,notif,suporte,antes,gwLiq,parcela,margem,payback,anual};
+}
+function equilibrio(p){
+ for(let N=1;N<=5000;N++){const m=modelo(p,N);if(m.margem>0&&N*m.margem>=p.emp)return N}
+ return null;
+}
+if(typeof module!=='undefined')module.exports={modelo,infra,equilibrio,PRESETS,BASE};
+</script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const brl=(v,d=2)=>(v<0?'−':'')+'R$ '+Math.abs(v).toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const num=(v,d=2)=>v.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const IDS=['vcpu','uteis','vps','gcap','gpu','modo','n','cc','plano','pag','imp','taxa','inad','wa','sup','hora','gw','mod','amort','emp'];
+const TXT=['modo','plano','pag','mod'];
+let p=Object.assign({},BASE,PRESETS.medio),cenAtivo='medio';
+try{const s=JSON.parse(localStorage.getItem('calc-viab')||'null');if(s&&typeof s==='object'){for(const k of IDS)if(k in s)p[k]=s[k];cenAtivo=s.cenAtivo||''}}catch(e){}
+function paint(){
+ for(const k of IDS){const el=$('#'+k);if(el)el.value=String(p[k])}
+ $('#cen').innerHTML=['otimista','medio','pessimista'].map(k=>`<button type="button" class="chip ${k===cenAtivo?'on':''}" data-c="${k}">${k==='medio'?'Médio':k[0].toUpperCase()+k.slice(1)}</button>`).join('');
+}
+function read(){for(const k of IDS){const el=$('#'+k);if(!el)continue;p[k]=TXT.includes(k)?el.value:(+el.value||0)}if(p.vcpu<=0)p.vcpu=.25;if(p.gcap<=0)p.gcap=150;if(p.cc<1)p.cc=1;if(p.n<1)p.n=1;p.amort=+p.amort||24;p.gw=+p.gw}
+function save(){try{const o={cenAtivo};for(const k of IDS)o[k]=p[k];localStorage.setItem('calc-viab',JSON.stringify(o))}catch(e){}}
+function render(){
+ const m=modelo(p),eq=equilibrio(p);
+ $('#v-n').textContent=p.n;$('#v-cc').textContent=p.cc;$('#v-imp').textContent=num(p.imp,1)+'%';$('#v-inad').textContent=p.inad+'%';
+ const pos=m.margem>0;
+ $('#tit').textContent=pos?`Com ${p.n} clientes, cada um deixa ${brl(m.margem)} por mês`+(eq?` e a empresa empata com ${eq} clientes`:' mas a empresa não chega a empatar'):`Com estas premissas, cada cliente dá prejuízo de ${brl(-m.margem)} por mês`;
+ const pb=m.payback===0?'no 1º dia':isFinite(m.payback)?num(m.payback,1)+' meses':'nunca';
+ $('#outs').innerHTML=[
+  ['Margem de contribuição por cliente',`<b class="${pos?'pos':'neg'}">${brl(m.margem)}</b>`,'por mês, depois do gateway'],
+  ['Custo variável por câmera',`<b>${brl(m.inf.varCam)}</b>`,`vídeo + arquivos · ${brl(m.inf.porCam)} com a base fixa`],
+  ['Custo fixo mensal',`<b>${brl(m.inf.base+p.emp,0)}</b>`,`infraestrutura ${brl(m.inf.base,0)} + empresa ${brl(p.emp,0)}`],
+  ['Ponto de equilíbrio',`<b>${eq?eq+' clientes':'não empata'}</b>`,eq?`hoje ${p.n} clientes`:'nem com 5.000 clientes'],
+  ['Gateway se paga em',`<b>${pb}</b>`,p.mod==='adesao'?'descontando a adesão de R$ 149':'comodato, sem adesão']
+ ].map(([a,b,c])=>`<div class="out"><span>${a}</span>${b}<small>${c}</small></div>`).join('');
+ $('#bar').innerHTML=`<span>Margem <b class="${pos?'pos':'neg'}">${brl(m.margem)}</b></span><span>Equilíbrio <b>${eq?eq+' clientes':'—'}</b></span>`;
+ $('#sep').innerHTML=[
+  ['Investimento inicial',brl(p.n*m.gwLiq,0),`gateways de ${p.n} clientes${p.mod==='adesao'?', já sem as adesões':''}; jurídico e abertura: a cotar`],
+  ['Custo fixo',brl(m.inf.base+p.emp,0)+'/mês',`base de infraestrutura + empresa`],
+  ['Custo variável por câmera',brl(m.inf.varCam)+'/mês',`${m.cams} câmeras no total`],
+  ['Despesa por cliente',brl(m.impostos+m.taxa+m.inad+m.notif+m.suporte+m.parcela)+'/mês','impostos, cobrança, inadimplência, alertas, suporte, gateway']
+ ].map(([a,b,c])=>`<div><span>${a}</span><b>${b}</b><small>${c}</small></div>`).join('');
+ const i=m.inf;
+ const L=[
+  ['1. Câmeras por VPS',`${num(p.uteis,1)} vCPU úteis ÷ ${num(p.vcpu)} vCPU`,i.porVPS+' câmeras'],
+  ['2. Câmeras no total',`${p.n} clientes × ${p.cc}`,m.cams+' câmeras'],
+  ['3. Vídeo',i.usaGPU?`${i.nGPU} servidores GPU × ${brl(p.gpu,0)} (VPS sairia ${brl(i.cVPS,0)})`:`${i.nVPS} VPS × ${brl(p.vps,0)} (GPU sairia ${brl(i.cGPU,0)})`,brl(i.video)],
+  ['4. Arquivos (fotos e clipes, 30 dias)',`${m.cams} × 1,1 GB × R$ 0,038/GB`,brl(i.arquivos)],
+  ['5. Base fixa de infraestrutura',m.cams<=10?'até 10 câmeras: 1 VPS com tudo, domínio e backup':m.cams<=100?'até 100 câmeras':m.cams<=500?'até 500 câmeras':'1.000 câmeras'+(m.cams>1000?' (acima disso a premissa não cobre)':''),brl(i.base)],
+  ['6. Custo por câmera (docs/05, seção 3)',`(${brl(i.base)} + ${brl(i.video)} + ${brl(i.arquivos)}) ÷ ${m.cams}`,brl(i.porCam)],
+  ['Receita do cliente',m.anual?`${brl(m.pr.v)} com 15% de desconto do anual`:'mensalidade do plano',brl(m.receita)],
+  ['− Impostos',`${num(p.imp,1)}% da receita`,brl(-m.impostos)],
+  ['− Taxa de cobrança',m.anual?`${brl(p.taxa)} uma vez por ano ÷ 12`:'por mensalidade',brl(-m.taxa)],
+  ['− Inadimplência',m.anual?'anual pago adiantado: zero':`${p.inad}% da receita`,brl(-m.inad)],
+  ['− Servidor',`${p.cc} câmeras × ${brl(i.porCam)}`,brl(-m.servidor)],
+  ['− Alertas',p.wa?`${p.wa} por dia × 30 × R$ 0,035 (WhatsApp)`:'Telegram e push: grátis',brl(-m.notif)],
+  ['− Suporte',`${p.sup} min ÷ 60 × ${brl(p.hora,0)}/h`,brl(-m.suporte)],
+  ['= Margem antes do gateway','',brl(m.antes),'tot'],
+  ['− Gateway (parcela)',`${brl(m.gwLiq,0)} ÷ ${p.amort} meses`,brl(-m.parcela)],
+  ['= Margem de contribuição','antes dos custos fixos da empresa e de marketing',brl(m.margem),'tot'],
+  ['Ponto de equilíbrio',`menor número de clientes em que clientes × margem ≥ ${brl(p.emp,0)} (a margem muda com a escala)`,eq?eq+' clientes':'não empata'],
+  ['Retorno do gateway',m.payback===0?'o ano pago adiantado cobre o aparelho':`${brl(m.gwLiq,0)} ÷ ${brl(m.antes)} de margem antes do gateway`,pb]
+ ];
+ $('#conta').innerHTML='<thead><tr><th>Passo</th><th>Conta</th><th style="text-align:right">Valor</th></tr></thead><tbody>'+L.map(r=>`<tr class="${r[3]||''}"><td>${r[0]}</td><td class="mut">${r[1]}</td><td class="n">${r[2]}</td></tr>`).join('')+'</tbody>';
+ const notas=[m.pr.aviso,p.vcpu>.5?'vCPU acima do pessimista do docs/05.':'',m.cams>1000?'Acima de 1.000 câmeras a base fixa do docs/05 não foi estimada.':''].filter(Boolean);
+ $('#nota').textContent=notas.join(' ')||'Fórmulas da seção 3.4 e conta por cliente da seção 4 do docs/05. Valores arredondados só na exibição.';
+ $('#ctit').textContent=pos?`A margem por cliente fica positiva a partir de ${(()=>{for(let k=1;k<=1000;k++)if(modelo(p,k).margem>0)return k+(k>1?' clientes':' cliente');return '—'})()} no cenário escolhido`:'Nesta configuração a margem por cliente não fica positiva';
+ draw();save();
+}
+const svg=$('#svg');
+function draw(){
+ const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;
+ const ml=W<520?48:62,mr=W<520?12:20,mt=16,mb=34;
+ const maxN=Math.min(1000,Math.max(100,Math.ceil(p.n*1.6/50)*50));
+ const step=Math.max(1,Math.floor(maxN/Math.min(W-ml-mr,300)));
+ const cens=[['otimista','#22c55e'],['medio','#3b82f6'],['pessimista','#ef4444']];
+ const series=cens.map(([k,c])=>{const q=Object.assign({},p,{vcpu:PRESETS[k].vcpu,gcap:PRESETS[k].gcap});const pts=[];for(let N=1;N<=maxN;N+=step)pts.push([N,modelo(q,N).margem]);pts.push([maxN,modelo(q,maxN).margem]);return {k,c,pts}});
+ let lo=0,hi=0;series.forEach(s=>s.pts.forEach(([,v])=>{lo=Math.min(lo,v);hi=Math.max(hi,v)}));
+ const cur=modelo(p).margem;lo=Math.min(lo,cur);hi=Math.max(hi,cur);
+ const pad=(hi-lo)*.08||10;lo-=pad;hi+=pad;
+ const X=n=>ml+(n-1)/(maxN-1)*(W-ml-mr),Y=v=>mt+(hi-v)/(hi-lo)*(H-mt-mb);
+ const nice=r=>{const e=Math.pow(10,Math.floor(Math.log10(r)));const f=r/e;return (f<1.5?1:f<3.5?2:f<7.5?5:10)*e};
+ const ys=nice((hi-lo)/(W<520?4:6));let g='';
+ for(let v=Math.ceil(lo/ys)*ys;v<=hi;v+=ys){g+=`<line x1="${ml}" x2="${W-mr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${ml-8}" y="${Y(v)+4}" text-anchor="end">${Math.round(v)}</text>`}
+ g+=`<line x1="${ml}" x2="${W-mr}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--mut)" stroke-width="1.5"/>`;
+ const xs=nice(maxN/(W<520?3:6));
+ for(let n=xs;n<=maxN;n+=xs)g+=`<text x="${X(n)}" y="${H-12}" text-anchor="middle">${n}</text>`;
+ g+=`<text x="${ml}" y="${H-12}" text-anchor="start">1</text><text x="${W-mr}" y="${mt+2}" text-anchor="end" style="font-weight:700">R$ por cliente/mês</text>`;
+ g+=`<text x="${(ml+W-mr)/2}" y="${H}" text-anchor="middle">clientes (com ${p.cc} câmera${p.cc>1?'s':''} cada)</text>`;
+ series.forEach(s=>{g+=`<polyline fill="none" stroke="${s.c}" stroke-width="${s.k===cenAtivo?3:2}" stroke-linejoin="round" opacity="${s.k===cenAtivo||!cenAtivo?1:.75}" points="${s.pts.map(([n,v])=>X(n).toFixed(1)+','+Y(v).toFixed(1)).join(' ')}"/>`});
+ if(p.n<=maxN)g+=`<line x1="${X(p.n)}" x2="${X(p.n)}" y1="${mt}" y2="${H-mb}" stroke="var(--mut)" stroke-dasharray="3 4"/><circle cx="${X(p.n)}" cy="${Y(cur)}" r="6" fill="var(--card)" stroke="var(--ink)" stroke-width="2.5"/>`;
+ svg.innerHTML=g;
+}
+const ro=new ResizeObserver(draw);ro.observe(svg);
+document.addEventListener('input',e=>{if(IDS.includes(e.target.id)){read();if(['vcpu','gcap','imp','taxa','inad','wa','sup','gw','amort'].includes(e.target.id))cenAtivo='';paintChips();render()}});
+document.addEventListener('change',e=>{if(IDS.includes(e.target.id)){read();render()}});
+function paintChips(){document.querySelectorAll('#cen .chip').forEach(b=>b.classList.toggle('on',b.dataset.c===cenAtivo))}
+document.addEventListener('click',e=>{
+ const c=e.target.closest('[data-c]');
+ if(c){cenAtivo=c.dataset.c;Object.assign(p,PRESETS[cenAtivo]);paint();render();return}
+ if(e.target.id==='reset'){p=Object.assign({},BASE,PRESETS.medio);cenAtivo='medio';paint();render()}
+});
+paint();render();
+}
+</script>
+</body>
+</html>
