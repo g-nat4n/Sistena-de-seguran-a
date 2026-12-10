@@ -1,0 +1,79 @@
+# Configuração do teste de bancada.
+# Troque USUARIO, o IP e o endereço de cada câmera. A senha vem do arquivo .env.
+# Documentação da versão instalada: https://docs.frigate.video
+
+mqtt:
+  enabled: false
+
+# Detector em CPU: é o cenário de um VPS comum (sem placa de vídeo).
+# É exatamente o que queremos medir.
+detectors:
+  cpu1:
+    type: cpu
+    num_threads: 3
+
+# Segunda rodada (opcional): trocar pelo OpenVINO em CPU, que costuma ser bem mais rápido.
+# A configuração do modelo do OpenVINO mudou entre versões do Frigate:
+# copie o bloco "detectors" + "model" da página de detectores da versão instalada.
+#
+# detectors:
+#   ov:
+#     type: openvino
+#     device: CPU
+
+# Valores comuns a todas as câmeras
+detect:
+  enabled: true
+  fps: 5            # configure TAMBÉM o subfluxo da câmera para 5 quadros/s
+
+objects:
+  track:
+    - person
+
+record:
+  enabled: false    # no teste não gravamos vídeo contínuo — só fotos das ocorrências
+
+snapshots:
+  enabled: true
+  retain:
+    default: 7
+
+cameras:
+  # ---- Câmera 1 (exemplo Intelbras/Dahua: subtype=1 é o subfluxo) ----
+  cam1:
+    ffmpeg:
+      inputs:
+        - path: rtsp://USUARIO:{FRIGATE_RTSP_PASSWORD}@192.168.1.108:554/cam/realmonitor?channel=1&subtype=1
+          roles:
+            - detect
+    detect:
+      width: 640    # use a resolução REAL do subfluxo, senão o Frigate gasta CPU redimensionando
+      height: 360
+    # Teste 2: depois de desenhar a zona pela interface (o Frigate grava a zona aqui),
+    # descomente para só gerar alerta quando a pessoa estiver DENTRO da zona:
+    # review:
+    #   alerts:
+    #     required_zones:
+    #       - NOME_DA_ZONA
+
+  # ---- Câmera 2 (exemplo Hikvision: 102 é o subfluxo do canal 1) ----
+  # cam2:
+  #   ffmpeg:
+  #     inputs:
+  #       - path: rtsp://USUARIO:{FRIGATE_RTSP_PASSWORD}@192.168.1.64:554/Streaming/Channels/102
+  #         roles:
+  #           - detect
+  #   detect:
+  #     width: 640
+  #     height: 360
+
+  # ---- Canal 2 do mesmo DVR Intelbras ----
+  # cam3:
+  #   ffmpeg:
+  #     inputs:
+  #       - path: rtsp://USUARIO:{FRIGATE_RTSP_PASSWORD}@192.168.1.108:554/cam/realmonitor?channel=2&subtype=1
+  #         roles:
+  #           - detect
+  #   detect:
+  #     width: 640
+  #     height: 360

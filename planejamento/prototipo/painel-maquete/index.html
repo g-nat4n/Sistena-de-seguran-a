@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel de câmeras com IA</title>
+<meta name="claude:search" content="Maquete clicável do painel de uma empresa que vende alertas com inteligência artificial para câmeras de segurança existentes. Tem área administrativa (clientes, câmeras, gateways, ao vivo, funções da IA, ocorrências, relatórios, alertas, planos, suporte, acessos) e área do cliente, com dados fictícios. Lembra um painel SaaS escuro de videomonitoramento, com editor de zonas e grade de horários.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Syne:wght@700;800&display=swap">
+<style>
+/* VOICE work: painel operacional de uma empresa pequena, denso e calmo
+   IDEA a mesa de operação de vídeo: grade de câmeras noturnas, status como luzes de equipamento
+   PICTURE as próprias imagens das câmeras (cenas noturnas desenhadas), com zona e caixa de detecção
+   COLOUR azul-marinho do SmartGuard Cloud (#0b1120) à noite, branco de dia; verde online, âmbar pendente, vermelho offline
+   TYPE Syne (títulos, como o cloud/ do Gustavo) + Manrope
+   LAYOUT barra lateral + conteúdo; abaixo de 900px a navegação vira faixa rolável no topo */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0b1120);--ink:light-dark(#0e1726,#f1f5f9);--mut:light-dark(#566275,#94a3b8);
+--card:light-dark(#f4f6fa,#151e30);--card2:light-dark(#e9eef5,#1b2740);--line:light-dark(#dbe2ec,#263449);
+--side:#0b1120;--sideink:#e2e8f0;--sidemut:#8796ab;--sideon:#1b2740;
+--ok:light-dark(#15803d,#22c55e);--bad:light-dark(#c62828,#ef4444);--warn:light-dark(#b45309,#f59e0b);--blue:light-dark(#1d5fd6,#3b82f6);
+--okbg:color-mix(in srgb,var(--ok) 14%,transparent);--badbg:color-mix(in srgb,var(--bad) 14%,transparent);--warnbg:color-mix(in srgb,var(--warn) 16%,transparent);--bluebg:color-mix(in srgb,var(--blue) 14%,transparent)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Syne,Manrope,sans-serif;letter-spacing:-.01em;margin:0;line-height:1.1}
+h1{font-size:clamp(26px,3vw,34px);text-wrap:balance}
+h2{font-size:19px}
+h3{font-size:15px;font-family:Manrope,sans-serif;font-weight:700}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--blue)}
+.app{display:grid;grid-template-columns:236px minmax(0,1fr);min-height:100vh}
+.side{background:var(--side);color:var(--sideink);padding:16px 12px;position:sticky;top:0;height:100vh;overflow-y:auto;display:flex;flex-direction:column;gap:14px}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 8px}
+.brand b{font-family:Syne,sans-serif;font-size:15px}
+.brand small{display:block;color:var(--sidemut);font-size:12px}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:#151e30;border-radius:10px;padding:3px}
+.seg button{border:0;background:none;color:var(--sidemut);padding:8px 4px;border-radius:8px;cursor:pointer;font-weight:600;font-size:13px;min-height:36px}
+.seg button.on{background:#f1f5f9;color:#0b1120}
+nav{display:flex;flex-direction:column;gap:2px}
+nav a{display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--sideink);text-decoration:none;padding:9px 10px;border-radius:8px;font-weight:500;font-size:14px}
+nav a:hover{background:#151e30}
+nav a.on{background:var(--sideon);box-shadow:inset 3px 0 0 #22c55e}
+nav a i{font-style:normal;font-size:12px;font-weight:700;border-radius:99px;padding:1px 8px;background:#263449}
+nav a i.r{background:#ef4444;color:#fff}
+.sidefoot{margin-top:auto;font-size:12px;color:var(--sidemut);padding:8px}
+.who{display:flex;gap:8px;align-items:center;padding:8px;border-top:1px solid #263449;font-size:13px}
+.av{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#263449;font-weight:700;font-size:12px;flex:none}
+main{padding:22px max(3vw,16px) 60px;max-width:1320px;width:100%}
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:18px}
+.head p{margin:6px 0 0;color:var(--mut);max-width:70ch}
+.sample{font-size:12px;color:var(--mut);margin:0 0 14px}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g21{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.kpi span{color:var(--mut);font-size:13px}
+.kpi b{display:block;font:800 clamp(22px,2.4vw,28px)/1.15 Syne,sans-serif;white-space:nowrap}
+.kpi small{color:var(--mut);font-size:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.card>h2,.card>h3{margin-bottom:10px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sp{justify-content:space-between}
+.mut{color:var(--mut)}
+.tag{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;border-radius:99px;padding:2px 9px;white-space:nowrap;background:var(--card2);color:var(--mut)}
+.tag::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.tag.ok{background:var(--okbg);color:var(--ok)}.tag.bad{background:var(--badbg);color:var(--bad)}.tag.warn{background:var(--warnbg);color:var(--warn)}.tag.blue{background:var(--bluebg);color:var(--blue)}
+.tag.plain::before{display:none}
+.pend{display:flex;gap:10px;align-items:flex-start;border:1px dashed var(--warn);background:var(--warnbg);border-radius:10px;padding:10px 12px;font-size:14px;margin-bottom:14px}
+.pend b{color:var(--warn);white-space:nowrap}
+.btn{border:1px solid var(--line);background:var(--bg);border-radius:9px;padding:8px 14px;min-height:40px;cursor:pointer;font-weight:600;font-size:14px}
+.btn:hover{border-color:var(--mut)}
+.btn.pri{background:#22c55e;border-color:#22c55e;color:#06210f}
+.btn.dan{color:var(--bad)}
+.btn.sm{min-height:32px;padding:4px 10px;font-size:13px}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,nav a:focus-visible,.cell:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+input,select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:16px;min-height:40px}
+label.f{display:grid;gap:4px;font-size:13px;color:var(--mut);font-weight:600}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-size:12px;color:var(--mut);font-weight:700;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--card2)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.nw{white-space:nowrap}
+.shot{position:relative;border-radius:10px;overflow:hidden;background:#111;aspect-ratio:16/9}
+.shot>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.cams{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.cam{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;cursor:pointer;text-align:left;padding:0}
+.cam .meta{padding:9px 11px;display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:13px}
+.live .cams{grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
+.walker{animation:walk 14s linear infinite}
+@keyframes walk{0%{transform:translateX(-60px)}50%{transform:translateX(120px)}100%{transform:translateX(-60px)}}
+@media (prefers-reduced-motion:reduce){.walker{animation:none}}
+.bars{display:flex;align-items:flex-end;gap:3px;height:170px;padding-top:10px}
+.bars div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;height:100%}
+.bars i{display:block;width:100%;border-radius:4px 4px 0 0;background:var(--blue);min-height:2px}
+.bars i.n{background:#22c55e}
+.bars em{font-style:normal;font-size:11px;color:var(--mut);height:14px}
+.meter{height:10px;border-radius:99px;background:var(--card2);overflow:hidden}
+.meter i{display:block;height:100%;background:#22c55e}
+.meter i.w{background:var(--warn)}.meter i.b{background:var(--bad)}
+.list{display:grid;gap:8px}
+.item{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.item:last-child{border-bottom:0}
+.occ{display:grid;grid-template-columns:132px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--card);cursor:pointer}
+.occ .shot{width:132px}
+.sched{display:grid;grid-template-columns:44px repeat(24,minmax(0,1fr));gap:2px;user-select:none;touch-action:none}
+.sched .h{font-size:10px;color:var(--mut);text-align:center}
+.sched .d{font-size:12px;color:var(--mut);font-weight:700;align-self:center}
+.cell{height:24px;border-radius:3px;background:var(--card2);cursor:pointer;border:0;padding:0}
+.cell.on{background:#22c55e}
+.editor{position:relative;cursor:crosshair}
+.editor svg.z{position:absolute;inset:0;width:100%;height:100%}
+pre{background:#0b1120;color:#d6e2f0;border-radius:10px;padding:12px;font-size:12.5px;line-height:1.5;overflow-x:auto;margin:0;max-height:420px}
+.overlay{position:fixed;inset:0;background:rgba(5,10,20,.6);display:none;align-items:flex-start;justify-content:center;padding:5vh 16px;z-index:50;overflow-y:auto}
+.overlay.on{display:flex}
+.modal{background:var(--bg);border:1px solid var(--line);border-radius:14px;width:min(860px,100%);padding:18px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#0b1120;color:#f1f5f9;border:1px solid #263449;padding:10px 16px;border-radius:10px;font-size:14px;z-index:60;display:none;max-width:min(560px,92vw)}
+.toast.on{display:block}
+.phone{width:280px;max-width:100%;border-radius:28px;border:8px solid #0b1120;background:#dfe7ef;padding:14px 10px;margin-inline:auto}
+.bubble{background:#fff;color:#0e1726;border-radius:12px;padding:8px;font-size:13px;box-shadow:0 1px 2px rgba(0,0,0,.15)}
+.bubble .shot{margin-bottom:6px}
+.status{display:flex;gap:16px;align-items:center;padding:18px;border-radius:14px;background:var(--okbg);border:1px solid color-mix(in srgb,var(--ok) 40%,transparent)}
+.dot{width:14px;height:14px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 6px color-mix(in srgb,var(--ok) 25%,transparent);flex:none}
+.steps{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 14px}
+.steps span{font-size:13px;padding:4px 10px;border-radius:99px;background:var(--card2);color:var(--mut)}
+.steps span.on{background:var(--bluebg);color:var(--blue);font-weight:700}
+details summary{cursor:pointer;font-weight:700;padding:6px 0}
+@media (max-width:1100px){.g3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:900px){.app{grid-template-columns:minmax(0,1fr)}.side{position:sticky;top:0;height:auto;z-index:20;flex-direction:row;flex-wrap:wrap;align-items:center;padding:10px 12px;gap:10px}.sidefoot,.who{display:none}nav{flex-direction:row;overflow-x:auto;width:100%;gap:4px;scrollbar-width:none}nav a{flex:none;padding:7px 10px}.seg{width:220px}.g2,.g21{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:600px){.g3{grid-template-columns:minmax(0,1fr)}.occ{grid-template-columns:96px minmax(0,1fr)}.occ .shot{width:96px}.occ>:last-child{grid-column:1/-1}table{font-size:13px}th,td{padding:6px 5px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;border:0;padding:3px 4px;text-align:right}.stack td.nw{white-space:normal}.side{position:static}.stack td::before{content:attr(data-l);color:var(--mut);font-size:12px;font-weight:700}.sched{grid-template-columns:30px repeat(24,minmax(0,1fr))}.sched .h{font-size:8px}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;const t=c.closest('table');c.dataset.l=(t&&t.rows[0]&&t.rows[0].cells[i])?t.rows[0].cells[i].textContent:''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand">
+      <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect x="1" y="7" width="22" height="16" rx="4" fill="#22c55e"/><path d="M23 12l6-3v12l-6-3z" fill="#22c55e"/><circle cx="12" cy="15" r="5" fill="#0b1120"/><circle cx="12" cy="15" r="2.2" fill="#3b82f6"/></svg>
+      <div><b>Painel</b><small>maquete · dados fictícios</small></div>
+    </div>
+    <div class="seg" role="group" aria-label="Área">
+      <button id="b-adm" type="button">Administração</button>
+      <button id="b-cli" type="button">Área do cliente</button>
+    </div>
+    <nav id="nav" aria-label="Seções"></nav>
+    <div class="sidefoot">Fase 0 · validação. Nada aqui está ligado a câmera, gateway ou cobrança de verdade.</div>
+    <div class="who" id="who"></div>
+  </aside>
+  <main id="main"><p>Carregando o painel…</p></main>
+</div>
+<div class="overlay" id="ov"><div class="modal" id="md" role="dialog" aria-modal="true"></div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+/* ---------- utilidades ---------- */
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let seed=20261209;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+const pick=a=>a[Math.floor(rnd()*a.length)];
+const NOW=new Date();const MIN=60e3,HR=3600e3,DAY=86400e3;
+const p2=n=>String(n).padStart(2,'0');
+const hm=d=>p2(d.getHours())+':'+p2(d.getMinutes());
+const dm=d=>p2(d.getDate())+'/'+p2(d.getMonth()+1);
+const rel=ms=>ms<MIN?'agora':ms<HR?'há '+Math.round(ms/MIN)+' min':ms<DAY?'há '+Math.round(ms/HR)+' h':'há '+Math.round(ms/DAY)+' d';
+const brl=v=>'R$ '+v.toLocaleString('pt-BR',{minimumFractionDigits:0,maximumFractionDigits:2});
+const pct=v=>Math.round(v*100)+'%';
+const today0=new Date(NOW.getFullYear(),NOW.getMonth(),NOW.getDate()).getTime();
+const DIAS=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+
+/* ---------- dados fictícios (espelham prototipo/banco/schema.sql) ---------- */
+const PLANOS=[
+ {id:'A',nome:'A · por câmera',desc:'R$ 59 por câmera/mês, mínimo de 2',calc:n=>Math.max(2,n)*59},
+ {id:'B',nome:'B · pacote',desc:'R$ 149/mês até 4 câmeras + R$ 29 por extra',calc:n=>149+Math.max(0,n-4)*29},
+ {id:'C',nome:'C · residencial',desc:'R$ 89/mês até 2 câmeras',calc:n=>89+Math.max(0,n-2)*39}
+];
+const FUSO={AM:'America/Manaus',MT:'America/Cuiaba',PE:'America/Recife',CE:'America/Fortaleza',BA:'America/Bahia'};
+const RAW=[
+ [1,'Padaria Trigo Fino','pj','Campinas','SP','ativo','B','ativa',['Porta da loja','Caixa','Estoque','Fundos'],'Intelbras'],
+ [2,'Auto Peças Rota 9','pj','Goiânia','GO','ativo','B','ativa',['Fachada','Balcão','Depósito','Pátio','Corredor'],'Hikvision'],
+ [3,'Residência Almeida','pf','Curitiba','PR','ativo','C','ativa',['Garagem','Quintal'],'Intelbras'],
+ [4,'Farmácia Vida Plena','pj','Recife','PE','ativo','A','ativa',['Porta da loja','Caixa','Estoque'],'Intelbras'],
+ [5,'Mercadinho Bom Preço','pj','Manaus','AM','ativo','A','inadimplente',['Fachada','Caixa','Depósito','Fundos'],'Hikvision'],
+ [6,'Residência Costa','pf','Belo Horizonte','MG','ativo','C','ativa',['Garagem','Portão'],'Intelbras'],
+ [7,'Ótica Visão Clara','pj','Florianópolis','SC','ativo','B','teste',['Porta da loja','Vitrine','Estoque'],'Intelbras'],
+ [8,'Oficina Dois Irmãos','pj','Ribeirão Preto','SP','instalando','A','teste',['Pátio','Oficina'],'Hikvision'],
+ [9,'Pet Shop Patas','pj','Salvador','BA','ativo','B','ativa',['Porta da loja','Banho e tosa','Estoque','Fundos'],'Intelbras'],
+ [10,'Residência Nogueira','pf','Porto Alegre','RS','suspenso','C','inadimplente',['Garagem','Quintal'],'Intelbras'],
+ [11,'Depósito Material Forte','pj','Cuiabá','MT','ativo','B','ativa',['Portão','Pátio','Galpão','Escritório','Fundos'],'Hikvision'],
+ [12,'Loja Ponto Fit','pj','Fortaleza','CE','ativo','A','ativa',['Porta da loja','Caixa'],'Intelbras']
+];
+const OUT=/Fachada|Pátio|Garagem|Quintal|Portão|Fundos/;
+const S={clientes:[],gateways:[],cameras:[],ocorrencias:[],cobrancas:[],chamados:[],usuarios:[],auditoria:[],notifs:[]};
+let camId=1,occId=1;
+for(const r of RAW){
+ const [id,nome,tipo,cidade,uf,status,plano,ass,cams,fab]=r;
+ const c={id,nome,tipo,cidade,uf,status,plano,ass,fab,fuso:FUSO[uf]||'America/Sao_Paulo',venc:[5,10,15,20][id%4],
+  doc:tipo==='pf'?'•••.•••.'+(100+id*7)+'-'+p2(id*3%97):'••.•••.•••/0001-'+p2(id*11%97),
+  tg:true,wa:id%3===0,email:'contato'+id+'@exemplo.com.br',desde:new Date(NOW.getTime()-(30+id*11)*DAY)};
+ S.clientes.push(c);
+ let gst='online',hs=20+Math.floor(rnd()*95)*1000;
+ if(status==='instalando'){gst='enviado';hs=null}
+ if(id===5){gst='offline';hs=47*MIN}
+ if(id===10){gst='offline';hs=3*DAY+2*HR}
+ S.gateways.push({id,cliente:id,serie:'GW-2612-'+p2(id)+'A'+(id*37%9),modelo:(id===3||id===9)?'Candidato OpenWrt (Cudy WR3000)':'MikroTik hEX RB750Gr3',
+  status:gst,hs,ip:'172.30.0.'+id,bloco:'10.200.'+id+'.0/24',rede:id%3===1?'192.168.1.0/24':id%3===2?'192.168.0.0/24':'10.0.0.0/24',ver:'cfg v'+(3+id%3),rastreio:status==='instalando'?'AA'+(123456780+id)+'BR':''});
+ const res=tipo==='pf';
+ cams.forEach((nm,k)=>{
+  let st='monitorando';
+  if(status==='suspenso')st='pausada';
+  if(status==='instalando')st='configurando';
+  if(id===5)st='sem_imagem';
+  if(id===2&&nm==='Corredor')st='sem_imagem';
+  const horas=[];for(let d=0;d<7;d++){horas[d]=[];for(let h=0;h<24;h++){horas[d][h]=res?(h>=23||h<6):(d===0?true:(h>=19||h<7))}}
+  S.cameras.push({id:camId++,cliente:id,nome:nm,canal:k+1,out:OUT.test(nm),seed:id*100+k*17,ip:'192.168.'+(id%3===2?0:1)+'.108',fab,
+   st,srv:'',ult:st==='monitorando'?(2+Math.floor(rnd()*8))*1000:(st==='sem_imagem'?(id===5?47*MIN:3*HR):null),
+   zona:k%2?[[.08,.5],[.92,.5],[.96,1],[.04,1]]:[[.22,.42],[.78,.42],[.9,1],[.1,1]],
+   obj:{person:true,car:/Pátio|Garagem|Portão|Fachada/.test(nm),animal:false},score:.6,limiar:.72,area:.01,anti:2,horas});
+ });
+}
+/* capacidade dos servidores de vídeo: premissa [hipótese] do docs/05 */
+const VCPU={otimista:.15,medio:.25,pessimista:.5};let cenario='medio';
+function distribuir(){
+ const cap=Math.floor(3/VCPU[cenario]);let s=1,n=0;
+ for(const c of S.cameras){if(c.st==='pausada'){c.srv='—';continue}if(n>=cap){s++;n=0}c.srv='vid-'+p2(s);n++}
+ return {cap,servidores:s};
+}
+distribuir();
+const CAUSAS=['Inseto na lente','Farol de carro','Gato','Sombra de árvore','Chuva forte','Reflexo no vidro'];
+for(let d=6;d>=0;d--){
+ for(const cam of S.cameras){
+  if(cam.st!=='monitorando')continue;
+  const n=Math.floor(rnd()*rnd()*3.2);
+  for(let i=0;i<n;i++){
+   const hr=pick([19,20,21,22,23,0,1,2,3,4,5,6,2,3,4,12,8]);
+   const t=today0-d*DAY+hr*HR+Math.floor(rnd()*59)*MIN+Math.floor(rnd()*59)*1000+(hr<12&&hr<7?DAY:0)-(hr<7?DAY:0);
+   if(t>NOW.getTime())continue;
+   const old=NOW.getTime()-t>10*HR;
+   const r1=rnd();const av=!old?null:(r1<.1?'falso':r1<.86?'verdadeiro':null);
+   S.ocorrencias.push({id:occId++,cliente:cam.cliente,cam:cam.id,tipo:'pessoa_na_zona',zona:'Área armada',conf:.55+rnd()*.41,t,av,causa:av==='falso'?pick(CAUSAS):'',lat:3+rnd()*6.6+(rnd()<.06?4:0),px:.25+rnd()*.5});
+  }
+ }
+}
+S.ocorrencias.push({id:occId++,cliente:5,cam:null,tipo:'gateway_offline',zona:'',conf:null,t:NOW.getTime()-47*MIN,av:null,causa:'',lat:0,px:.5});
+const corredor=S.cameras.find(c=>c.cliente===2&&c.nome==='Corredor');
+S.ocorrencias.push({id:occId++,cliente:2,cam:corredor.id,tipo:'camera_sem_imagem',zona:'',conf:null,t:NOW.getTime()-3*HR,av:null,causa:'',lat:0,px:.5});
+S.ocorrencias.sort((a,b)=>b.t-a.t);
+for(const o of S.ocorrencias){
+ const c=S.clientes.find(x=>x.id===o.cliente);
+ S.notifs.push({occ:o.id,canal:'telegram',st:'enviada',lat:o.lat});
+ if(c.wa)S.notifs.push({occ:o.id,canal:'whatsapp',st:'pendente',lat:null});
+}
+/* cobranças: out, nov, dez de 2026 */
+for(const c of S.clientes){
+ if(c.ass==='teste')continue;
+ const n=S.cameras.filter(x=>x.cliente===c.id).length,v=PLANOS.find(p=>p.id===c.plano).calc(n);
+ [[9,'paga'],[10,'paga'],[11,'pendente']].forEach(([m,st])=>{
+  const venc=new Date(2026,m,c.venc);let s=st;
+  if(m===11&&venc.getTime()<NOW.getTime())s='paga';
+  if(c.id===5&&m>=10)s='atrasada';
+  if(c.id===10&&m>=9)s='atrasada';
+  S.cobrancas.push({cliente:c.id,venc,valor:v,st:s,forma:pick(['pix','pix_automatico','cartao','boleto'])});
+ });
+}
+S.chamados=[
+ {id:41,cliente:2,assunto:'Câmera do corredor sem imagem',st:'aberto',min:12,t:NOW.getTime()-3*HR},
+ {id:40,cliente:5,assunto:'Gateway offline desde a tarde',st:'em_andamento',min:25,t:NOW.getTime()-50*MIN},
+ {id:39,cliente:8,assunto:'Instalação: gateway ainda não apareceu',st:'aguardando_cliente',min:20,t:NOW.getTime()-26*HR},
+ {id:38,cliente:3,assunto:'Alarme falso com gato no quintal',st:'resolvido',min:15,t:NOW.getTime()-3*DAY},
+ {id:37,cliente:7,assunto:'Como desenhar a zona da vitrine',st:'resolvido',min:8,t:NOW.getTime()-4*DAY},
+ {id:36,cliente:11,assunto:'Quero adicionar uma 6ª câmera',st:'aberto',min:0,t:NOW.getTime()-5*HR}
+];
+S.usuarios=[
+ {nome:'Ana Prado',email:'ana@empresa.exemplo',papel:'admin',cliente:null,f2:true,ult:NOW.getTime()-4*MIN},
+ {nome:'Bruno Lima',email:'bruno@empresa.exemplo',papel:'suporte',cliente:null,f2:true,ult:NOW.getTime()-38*MIN},
+ ...S.clientes.map(c=>({nome:'Responsável · '+c.nome,email:c.email,papel:'cliente_dono',cliente:c.id,f2:false,ult:NOW.getTime()-(c.id*5+2)*HR})),
+ {nome:'Funcionário · Padaria Trigo Fino',email:'caixa1@exemplo.com.br',papel:'cliente_leitura',cliente:1,f2:false,ult:NOW.getTime()-2*DAY}
+];
+const aud=(u,c,acao,det,t)=>S.auditoria.unshift({u,c,acao,det,t:t||Date.now()});
+aud('Ana Prado',8,'gateway.preparar','GW-2612-08 · 172.30.0.8 · 10.200.8.0/24',NOW.getTime()-27*HR);
+aud('Bruno Lima',2,'video.ver','Ao vivo · Corredor (subfluxo)',NOW.getTime()-3*HR);
+aud('Responsável · Padaria Trigo Fino',1,'zona.editar','Porta da loja · Área armada',NOW.getTime()-2*HR);
+aud('Bruno Lima',5,'gateway.diagnostico','Sem aperto de mão há 47 min',NOW.getTime()-40*MIN);
+aud('Responsável · Ótica Visão Clara',7,'ocorrencia.avaliar','Marcou alarme falso: reflexo no vidro',NOW.getTime()-20*MIN);
+aud('Ana Prado',null,'login','2º fator ok',NOW.getTime()-4*MIN);
+
+/* ---------- consultas ---------- */
+const cli=id=>S.clientes.find(c=>c.id===id);
+const camOf=id=>S.cameras.find(c=>c.id===id);
+const gwOf=cid=>S.gateways.find(g=>g.cliente===cid);
+const camAddr=c=>gwOf(c.cliente).bloco.replace('.0/24','.108');
+const dec=(v,n=1)=>v.toFixed(n).replace('.',',');
+const camsOf=cid=>S.cameras.filter(c=>cid==null||c.cliente===cid);
+const occsOf=cid=>S.ocorrencias.filter(o=>cid==null||o.cliente===cid);
+const mensal=c=>PLANOS.find(p=>p.id===c.plano).calc(camsOf(c.id).length);
+const LAB={monitorando:['Monitorando','ok'],sem_imagem:['Sem imagem','bad'],pausada:['Pausada','plain'],configurando:['Configurando','warn'],online:['Online','ok'],offline:['Offline','bad'],enviado:['Enviado','warn'],estoque:['Em estoque','plain'],preparado:['Preparado','blue'],ativo:['Ativo','ok'],instalando:['Instalando','warn'],suspenso:['Suspenso','bad'],teste:['Teste grátis','blue'],ativa:['Ativa','ok'],inadimplente:['Inadimplente','bad'],paga:['Paga','ok'],pendente:['Pendente','warn'],atrasada:['Atrasada','bad'],aberto:['Aberto','bad'],em_andamento:['Em andamento','warn'],aguardando_cliente:['Aguardando cliente','plain'],resolvido:['Resolvido','ok'],enviada:['Enviada','ok'],verdadeiro:['Verdadeiro','ok'],falso:['Alarme falso','bad'],admin:['Admin','blue'],suporte:['Suporte','blue'],cliente_dono:['Cliente (dono)','plain'],cliente_leitura:['Cliente (só leitura)','plain']};
+const tag=k=>{const l=LAB[k]||[k,'plain'];return `<span class="tag ${l[1]}">${esc(l[0])}</span>`};
+const TIPO={pessoa_na_zona:'Pessoa na zona',camera_sem_imagem:'Câmera sem imagem',gateway_offline:'Gateway offline'};
+const pend=(t,txt)=>`<div class="pend"><b>${esc(t)}</b><span>${txt}</span></div>`;
+const hip='<span class="tag warn plain">hipótese</span>';
+
+/* ---------- cena de câmera desenhada (imagem noturna em infravermelho) ---------- */
+let uid=0;
+function scene(cam,o={}){
+ const k=++uid,night=o.night!==false,s0=cam?cam.seed:7;let s=s0;const r=()=>(s=s*16807%2147483647)/2147483647;
+ const P=night?['#151b19','#212a27','#2e3935','#45524c','#6f7d76','#b9c7bf']:['#3d4750','#5d6873','#8994a0','#aeb7c0','#d3d9df','#f1f3f5'];
+ const out=cam?cam.out:false;let g='';
+ g+=`<defs><radialGradient id="l${k}" cx="${30+r()*40}%" cy="${out?20:12}%" r="70%"><stop offset="0" stop-color="${P[5]}" stop-opacity=".35"/><stop offset="1" stop-color="${P[0]}" stop-opacity="0"/></radialGradient></defs>`;
+ if(out){
+  g+=`<rect width="320" height="180" fill="${P[1]}"/><rect y="0" width="320" height="70" fill="${P[0]}"/>`;
+  const hx=40+r()*60;g+=`<rect x="${hx}" y="22" width="${120+r()*60}" height="78" fill="${P[2]}"/><rect x="${hx+14}" y="44" width="34" height="56" fill="${P[1]}"/><rect x="${hx+70}" y="40" width="40" height="26" fill="${P[3]}"/>`;
+  for(let i=0;i<16;i++)g+=`<rect x="${i*21}" y="84" width="4" height="40" fill="${P[3]}"/>`;
+  g+=`<rect y="84" width="320" height="4" fill="${P[4]}"/><polygon points="0,180 320,180 320,124 0,124" fill="${P[2]}"/>`;
+  if(r()>.4){const cx=170+r()*80;g+=`<path d="M${cx} 150 q6 -20 30 -22 h40 q20 2 28 22 z" fill="${P[3]}"/><rect x="${cx-4}" y="148" width="106" height="14" rx="5" fill="${P[2]}"/><circle cx="${cx+18}" cy="163" r="8" fill="${P[0]}"/><circle cx="${cx+80}" cy="163" r="8" fill="${P[0]}"/>`}
+  g+=`<circle cx="${280-r()*20}" cy="60" r="${22+r()*10}" fill="${P[1]}"/>`;
+ }else{
+  g+=`<rect width="320" height="180" fill="${P[2]}"/><polygon points="0,180 320,180 262,112 58,112" fill="${P[1]}"/><rect x="58" y="18" width="204" height="94" fill="${P[3]}"/>`;
+  g+=`<polygon points="0,0 58,18 58,112 0,180" fill="${P[2]}"/><polygon points="320,0 262,18 262,112 320,180" fill="${P[1]}"/>`;
+  const dx=70+r()*120;g+=`<rect x="${dx}" y="40" width="40" height="72" fill="${P[1]}"/><rect x="${dx+4}" y="44" width="32" height="68" fill="${P[2]}"/>`;
+  for(let i=0;i<3;i++){const y=34+i*24;g+=`<rect x="${dx>150?72:200}" y="${y}" width="54" height="4" fill="${P[4]}"/>`;for(let j=0;j<5;j++)g+=`<rect x="${(dx>150?74:202)+j*10}" y="${y-10}" width="7" height="10" fill="${P[j%2?3:4]}"/>`}
+  g+=`<polygon points="270,120 310,150 310,180 250,180 238,134" fill="${P[2]}"/>`;
+ }
+ g+=`<rect width="320" height="180" fill="url(#l${k})"/>`;
+ if(o.zone&&cam)g+=`<polygon points="${cam.zona.map(p=>p[0]*320+','+p[1]*180).join(' ')}" fill="rgba(34,197,94,.14)" stroke="#22c55e" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+ if(o.person){
+  const x=o.px!=null?o.px*320:160,y=out?150:142,sc=out?1:1.15;
+  g+=`<g${o.walk?' class="walker"':''}><g transform="translate(${x} ${y}) scale(${sc})"><ellipse cx="0" cy="2" rx="13" ry="3" fill="#000" opacity=".35"/><path d="M-9 0 l3 -26 q-4 -12 0 -20 q4 -6 6 -6 q2 0 6 6 q4 8 0 20 l3 26 h-6 l-3 -20 l-3 20 z" fill="${P[5]}" opacity=".85"/><circle cx="0" cy="-58" r="6.5" fill="${P[5]}" opacity=".9"/>`;
+  if(o.box)g+=`<rect x="-17" y="-68" width="34" height="72" fill="none" stroke="#f59e0b" stroke-width="1.6"/><rect x="-17" y="-80" width="58" height="12" fill="#f59e0b"/><text x="-14" y="-71" font-size="9" font-weight="700" fill="#0b1120" font-family="Manrope,sans-serif">pessoa ${Math.round((o.conf||.87)*100)}%</text>`;
+  g+='</g></g>';
+ }
+ const ts=o.t?new Date(o.t):NOW;
+ g+=`<text x="8" y="14" font-size="9.5" fill="#fff" font-family="Consolas,monospace" paint-order="stroke" stroke="#000" stroke-width="2"${o.clock?' class="clk"':''}>${ts.getFullYear()}-${p2(ts.getMonth()+1)}-${p2(ts.getDate())} ${hm(ts)}:${p2(ts.getSeconds())}</text>`;
+ if(cam)g+=`<text x="312" y="172" text-anchor="end" font-size="9.5" fill="#fff" font-family="Consolas,monospace" paint-order="stroke" stroke="#000" stroke-width="2">CAM${cam.canal} ${esc(cam.nome.toUpperCase())}</text>`;
+ if(cam&&cam.st==='sem_imagem'){g=`<rect width="320" height="180" fill="#0b0f14"/><text x="160" y="86" text-anchor="middle" font-size="13" fill="#ef4444" font-family="Manrope,sans-serif" font-weight="700">SEM IMAGEM</text><text x="160" y="104" text-anchor="middle" font-size="10" fill="#94a3b8" font-family="Manrope,sans-serif">último quadro ${rel(cam.ult||0)}</text>`}
+ return `<div class="shot"><svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" aria-label="Imagem da câmera ${esc(cam?cam.nome:'')}">${g}</svg></div>`;
+}
+
+/* ---------- estado da interface ---------- */
+const st={area:'adm',cid:1,q:'',fst:'',ftipo:'',fav:'',iaCam:1,relCli:1,wizard:0,draft:null};
+try{const sv=JSON.parse(localStorage.getItem('painel-maquete')||'{}');if(sv.area)st.area=sv.area;if(sv.cid&&S.clientes.some(c=>c.id===sv.cid))st.cid=sv.cid}catch(e){}
+const save=()=>{try{localStorage.setItem('painel-maquete',JSON.stringify({area:st.area,cid:st.cid}))}catch(e){}};
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),3400)};
+const openModal=h=>{$('#md').innerHTML=h+'<div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" data-x="close">Fechar</button></div>';$('#ov').classList.add('on')};
+const closeModal=()=>$('#ov').classList.remove('on');
+
+const ADM=[['visao','Visão geral'],['clientes','Clientes'],['cameras','Câmeras'],['aovivo','Ao vivo'],['gateways','Gateways'],['ia','Funções da IA'],['ocorrencias','Ocorrências'],['relatorios','Relatórios'],['alertas','Telegram e WhatsApp'],['planos','Planos e mensalidades'],['suporte','Suporte'],['acessos','Acessos e auditoria'],['pendencias','Pendências']];
+const CLI=[['c-inicio','Início'],['c-aovivo','Ao vivo'],['c-ocorrencias','Ocorrências'],['c-ia','Zonas e horários'],['c-alertas','Alertas'],['c-plano','Meu plano'],['c-suporte','Suporte']];
+
+function badgeFor(r){
+ const cid=st.area==='cli'?st.cid:null;
+ if(r==='ocorrencias'||r==='c-ocorrencias'){const n=occsOf(cid).filter(o=>o.tipo==='pessoa_na_zona'&&!o.av).length;return n?`<i>${n}</i>`:''}
+ if(r==='gateways'){const n=S.gateways.filter(g=>g.status==='offline').length;return n?`<i class="r">${n}</i>`:''}
+ if(r==='cameras'){const n=S.cameras.filter(c=>c.st==='sem_imagem').length;return n?`<i class="r">${n}</i>`:''}
+ if(r==='suporte'){const n=S.chamados.filter(c=>c.st==='aberto').length;return n?`<i>${n}</i>`:''}
+ if(r==='pendencias')return '<i>11</i>';
+ return '';
+}
+function renderNav(r){
+ const L=st.area==='adm'?ADM:CLI;
+ $('#nav').innerHTML=L.map(([k,l])=>`<a href="#${k}" class="${k===r?'on':''}">${esc(l)}${badgeFor(k)}</a>`).join('');
+ $('#b-adm').classList.toggle('on',st.area==='adm');$('#b-cli').classList.toggle('on',st.area==='cli');
+ const c=cli(st.cid);
+ $('#who').innerHTML=st.area==='adm'?'<span class="av">AP</span><span>Ana Prado<br><small style="color:#8796ab">admin · 2º fator ativo</small></span>':`<span class="av">${esc(c.nome.split(' ').map(w=>w[0]).join('').slice(0,2))}</span><span>${esc(c.nome)}<br><small style="color:#8796ab">vê só os próprios dados</small></span>`;
+}
+
+/* ---------- telas ---------- */
+const V={};
+const head=(t,p,right='')=>`<div class="head"><div><h1>${esc(t)}</h1>${p?`<p>${p}</p>`:''}</div><div class="row">${right}</div></div>`;
+
+V.visao=()=>{
+ const ativos=S.clientes.filter(c=>c.status==='ativo').length;
+ const mon=S.cameras.filter(c=>c.st==='monitorando').length,tot=S.cameras.length;
+ const on=S.gateways.filter(g=>g.status==='online').length,gt=S.gateways.length;
+ const d24=S.ocorrencias.filter(o=>o.tipo==='pessoa_na_zona'&&NOW-o.t<DAY).length;
+ const av=S.ocorrencias.filter(o=>o.av),fal=av.filter(o=>o.av==='falso').length;
+ const mrr=S.clientes.filter(c=>c.ass==='ativa'||c.ass==='inadimplente').reduce((a,c)=>a+mensal(c),0);
+ const pz=S.ocorrencias.filter(o=>o.tipo==='pessoa_na_zona');
+ const hrs=Array(24).fill(0);pz.forEach(o=>hrs[new Date(o.t).getHours()]++);
+ const mx=Math.max(1,...hrs),noite=pz.filter(o=>{const h=new Date(o.t).getHours();return h>=19||h<7}).length;
+ const lat=pz.map(o=>o.lat).sort((a,b)=>a-b),med=lat.length?lat[Math.floor(lat.length/2)]:0;
+ const prob=[...S.gateways.filter(g=>g.status==='offline').map(g=>({t:`Gateway ${g.serie}`,c:g.cliente,s:'offline',d:'sem aperto de mão '+rel(g.hs)})),...S.cameras.filter(c=>c.st==='sem_imagem').map(c=>({t:c.nome,c:c.cliente,s:'sem_imagem',d:'último quadro '+rel(c.ult)}))];
+ const dist=distribuir();
+ const srv={};S.cameras.forEach(c=>{if(c.srv!=='—')srv[c.srv]=(srv[c.srv]||0)+1});
+ return head(`${pct(noite/Math.max(1,pz.length))} dos alertas da semana caíram entre 19h e 7h`,'Resumo da operação. A detecção de pessoa só vale no horário armado de cada câmera; fora dele o evento é descartado pela API.')+
+ `<p class="sample">Todos os nomes, números e imagens são fictícios, gerados para a maquete.</p>
+ <div class="kpis">
+  <div class="kpi"><span>Clientes ativos</span><b>${ativos}</b><small>de ${S.clientes.length} cadastrados</small></div>
+  <div class="kpi"><span>Câmeras monitorando</span><b>${mon}/${tot}</b><small>${tot-mon} paradas ou configurando</small></div>
+  <div class="kpi"><span>Gateways online</span><b>${on}/${gt}</b><small>offline = sem aperto de mão há 3 min</small></div>
+  <div class="kpi"><span>Alertas nas últimas 24 h</span><b>${d24}</b><small>pessoa na zona</small></div>
+  <div class="kpi"><span>Alarmes falsos</span><b>${pct(fal/Math.max(1,av.length))}</b><small>dos ${av.length} avaliados pelos clientes</small></div>
+  <div class="kpi"><span>Tempo até o alerta</span><b>${lat.length?dec(med)+' s':'—'}</b><small>mediana · meta &lt; 10 s</small></div>
+  <div class="kpi"><span>Receita mensal</span><b>${brl(mrr)}</b><small>planos em ${hip.replace('hipótese','preço de teste')}</small></div>
+ </div>
+ <div class="grid g21">
+  <div class="card"><div class="row sp"><h2>Alertas por hora do dia, últimos 7 dias</h2><span class="mut" style="font-size:13px">${pz.length} alertas</span></div>
+   <div class="bars">${hrs.map((v,h)=>`<div title="${h}h: ${v}"><em>${v||''}</em><i class="${h>=19||h<7?'n':''}" style="height:${v/mx*100}%"></i><em>${h%3===0?h+'h':''}</em></div>`).join('')}</div>
+   <p class="mut" style="font-size:13px;margin:8px 0 0"><span class="tag ok plain">verde</span> horário típico armado do comércio (19h às 7h) · <span class="tag blue plain">azul</span> horário comercial</p></div>
+  <div class="card"><h2>Precisa de atenção</h2><div class="list">${prob.length?prob.map(p=>`<div class="item"><div><b>${esc(p.t)}</b><br><span class="mut" style="font-size:13px">${esc(cli(p.c).nome)} · ${esc(p.d)}</span></div>${tag(p.s)}</div>`).join(''):'<p class="mut">Nada fora do normal.</p>'}</div></div>
+ </div>
+ <div class="card" style="margin-top:14px">
+  <div class="row sp"><h2>Servidores de vídeo: quantos precisamos</h2>
+   <label class="f" style="min-width:240px">vCPU por câmera (premissa do docs/05)
+    <select id="cen">${Object.entries(VCPU).map(([k,v])=>`<option value="${k}" ${k===cenario?'selected':''}>${k==='medio'?'médio':k} · ${String(v).replace('.',',')} vCPU</option>`).join('')}</select></label></div>
+  ${pend('Hipótese','A capacidade por servidor vem da premissa de vCPU por câmera, que só vale depois do Teste 1 e do teste 4.10 do laboratório. Não usar para vender.')}
+  <div class="grid g2"><div>${Object.entries(srv).map(([k,v])=>`<div style="margin-bottom:10px"><div class="row sp"><b>${k}</b><span class="mut nw">${v} de ${dist.cap} câmeras</span></div><div class="meter"><i class="${v/dist.cap>.9?'w':''}" style="width:${v/dist.cap*100}%"></i></div></div>`).join('')}</div>
+  <div><p style="margin-top:0">Com <b>${String(VCPU[cenario]).replace('.',',')} vCPU</b> por câmera, um VPS de 4 vCPU (3 úteis) aguenta <b>${dist.cap} câmeras</b>. As ${S.cameras.filter(c=>c.st!=='pausada').length} câmeras ativas pedem <b>${dist.servidores} servidor${dist.servidores>1?'es':''}</b>, cerca de <b>${brl(dist.servidores*90)}/mês</b> ${hip}.</p>
+  <p class="mut" style="font-size:13px">Custo de processamento por câmera: ${brl(90/dist.cap)} por mês. Fonte das premissas: docs/05, seção 2.</p></div></div>
+ </div>`;
+};
+
+V.clientes=()=>{
+ const q=st.q.toLowerCase();
+ const L=S.clientes.filter(c=>(!q||(c.nome+c.cidade+c.uf).toLowerCase().includes(q))&&(!st.fst||c.status===st.fst));
+ return head('Clientes','Cadastro único: o cliente, o gateway e as câmeras ficam no banco, e a API repassa ao SmartGuard. Nada é cadastrado duas vezes.','<button class="btn pri" data-x="novo-cliente">Novo cliente</button>')+
+ `<div class="row" style="margin-bottom:12px"><input id="q" placeholder="Buscar por nome ou cidade" value="${esc(st.q)}" style="flex:1;min-width:200px">
+ <select id="fst"><option value="">Todos os status</option>${['ativo','instalando','suspenso'].map(s=>`<option value="${s}" ${st.fst===s?'selected':''}>${LAB[s][0]}</option>`).join('')}</select></div>
+ <div class="card scroll"><table class="stack"><thead><tr><th>Cliente</th><th>Cidade</th><th>Status</th><th>Plano</th><th class="n">Câmeras</th><th>Gateway</th><th class="n">Mensal</th></tr></thead><tbody>
+ ${L.map(c=>`<tr class="click" data-cli="${c.id}"><td><b>${esc(c.nome)}</b><br><span class="mut" style="font-size:12px">${c.tipo==='pf'?'Pessoa física':'Empresa'} · ${esc(c.doc)}</span></td><td>${esc(c.cidade)}/${c.uf}</td><td>${tag(c.status)}</td><td>${c.plano} · ${tag(c.ass)}</td><td class="n">${camsOf(c.id).length}</td><td>${tag(gwOf(c.id).status)}</td><td class="n">${brl(mensal(c))}</td></tr>`).join('')||'<tr><td colspan="7" class="mut">Nenhum cliente com esse filtro.</td></tr>'}
+ </tbody></table></div>`;
+};
+
+function clienteModal(id){
+ const c=cli(id),g=gwOf(id),cs=camsOf(id),os=occsOf(id).slice(0,4);
+ openModal(`<div class="row sp"><h2>${esc(c.nome)}</h2>${tag(c.status)}</div>
+ <p class="mut">${esc(c.cidade)}/${c.uf} · fuso ${esc(c.fuso)} · cliente desde ${dm(c.desde)} · ${esc(c.doc)}</p>
+ <div class="grid g2"><div class="card"><h3>Gateway</h3><p style="margin:0">${esc(g.serie)} · ${esc(g.modelo)}<br>Túnel <b>${g.ip}</b> · câmeras em <b>${g.bloco}</b><br>Rede da casa ${g.rede} · ${tag(g.status)} ${g.hs!=null?'<span class="mut">'+rel(g.hs)+'</span>':''}</p></div>
+ <div class="card"><h3>Assinatura</h3><p style="margin:0">Plano ${PLANOS.find(p=>p.id===c.plano).nome} · ${tag(c.ass)}<br>${brl(mensal(c))}/mês · vence dia ${c.venc}<br>Alertas: Telegram ${c.tg?'ligado':'desligado'} · WhatsApp ${c.wa?'ligado':'desligado'}</p></div></div>
+ <h3 style="margin:14px 0 8px">Câmeras</h3><div class="cams">${cs.map(k=>`<div class="cam">${scene(k,{zone:true})}<div class="meta"><b>${esc(k.nome)}</b>${tag(k.st)}</div></div>`).join('')}</div>
+ <h3 style="margin:14px 0 8px">Últimas ocorrências</h3>${os.map(o=>`<div class="item"><span>${TIPO[o.tipo]} · ${o.cam?esc(camOf(o.cam).nome):''}</span><span class="mut nw">${dm(new Date(o.t))} ${hm(new Date(o.t))}</span></div>`).join('')||'<p class="mut">Nenhuma.</p>'}
+ <div class="row" style="margin-top:12px"><button class="btn" data-x="ver-como" data-id="${id}">Ver como este cliente</button></div>`);
+}
+
+function novoClienteModal(){
+ openModal(`<h2>Novo cliente</h2><p class="mut">Ao salvar, a API cria o cliente, reserva o bloco de endereços e deixa o gateway pronto para preparar. O aceite dos termos (LGPD) é pedido no primeiro acesso.</p>
+ <form id="fcli" class="grid g2" novalidate>
+  <label class="f">Nome ou razão social<input id="n-nome" required></label>
+  <label class="f">CPF ou CNPJ (só números)<input id="n-doc" inputmode="numeric" required></label>
+  <label class="f">Cidade<input id="n-cid" required></label>
+  <label class="f">UF<input id="n-uf" maxlength="2" required></label>
+  <label class="f">Plano<select id="n-pl">${PLANOS.map(p=>`<option value="${p.id}">${p.nome} · ${p.desc}</option>`).join('')}</select></label>
+  <label class="f">E-mail<input id="n-em" type="email" required></label>
+  <p id="n-err" style="color:var(--bad);margin:0;grid-column:1/-1"></p>
+  <div style="grid-column:1/-1"><button class="btn pri" type="submit">Salvar cliente</button></div>
+ </form>`);
+}
+
+V.cameras=()=>{
+ const L=S.cameras.filter(c=>!st.fst||c.st===st.fst);
+ return head('Câmeras','A IA lê o subfluxo (H.264, cerca de 640×360, 5 quadros/s). O gravador do cliente continua gravando tudo; nós só analisamos.','<button class="btn pri" data-x="add-cam">Adicionar câmeras</button>')+
+ `<div class="row" style="margin-bottom:12px"><select id="fst"><option value="">Todos os status</option>${['monitorando','sem_imagem','configurando','pausada'].map(s=>`<option value="${s}" ${st.fst===s?'selected':''}>${LAB[s][0]}</option>`).join('')}</select><span class="mut">${L.length} câmeras</span></div>
+ <div class="card scroll"><table class="stack"><thead><tr><th>Câmera</th><th>Cliente</th><th>Status</th><th>Endereço pela VPN</th><th>Fabricante</th><th>Servidor</th><th>Último quadro</th></tr></thead><tbody>
+ ${L.map(c=>`<tr class="click" data-cam="${c.id}"><td><b>${esc(c.nome)}</b> <span class="mut">canal ${c.canal}</span></td><td>${esc(cli(c.cliente).nome)}</td><td>${tag(c.st)}</td><td class="nw">${camAddr(c)}</td><td>${esc(c.fab)}</td><td>${esc(c.srv)}</td><td class="nw">${c.ult!=null?rel(c.ult):'—'}</td></tr>`).join('')}
+ </tbody></table></div>`;
+};
+
+function addCamModal(){
+ const steps=['Escolher cliente','Buscar na rede','Usuário do gravador','Testar e escolher'];
+ const w=st.wizard;
+ let body='';
+ if(w===0)body=`<label class="f">Cliente<select id="w-cli">${S.clientes.map(c=>`<option value="${c.id}">${esc(c.nome)}</option>`).join('')}</select></label>`;
+ if(w===1)body=pend('Pendente: Fase 1','A busca ONVIF e de portas comuns (554, 80, 8000, 37777) é feita pelo gateway, pelo túnel. Abaixo, o resultado simulado.')+`<div class="card scroll"><table><thead><tr><th>IP na casa</th><th>Endereço físico</th><th>Fabricante provável</th><th>Portas</th></tr></thead><tbody><tr><td>192.168.1.108</td><td>3C:EF:8C:••:••:12</td><td>Intelbras (DVR)</td><td>554, 80, 37777</td></tr><tr><td>192.168.1.64</td><td>BC:AD:28:••:••:7A</td><td>Hikvision (câmera IP)</td><td>554, 80, 8000</td></tr></tbody></table></div>`;
+ if(w===2)body=`<p>Recomende ao cliente criar um <b>usuário só de visualização</b> no gravador. A senha é guardada cifrada, com chave fora do banco.</p><div class="grid g2"><label class="f">Usuário<input id="w-u" value="ia-leitura"></label><label class="f">Senha<input id="w-p" type="password" value="exemplo123"></label></div>`;
+ if(w===3)body=`<p>A API testa os endereços de vídeo conhecidos do fabricante e mostra uma foto de cada canal. Marque quais monitorar.</p><div class="cams">${[1,2,3,4].map(i=>`<label class="cam" style="cursor:pointer">${scene({seed:900+i*13,out:i%2===0,canal:i,nome:'Canal '+i,st:'monitorando'},{})}<span class="meta"><span><input type="checkbox" ${i<3?'checked':''} style="min-height:auto"> Canal ${i}</span><span class="tag ok">Imagem ok</span></span></label>`).join('')}</div>`;
+ openModal(`<h2>Adicionar câmeras</h2><div class="steps">${steps.map((s,i)=>`<span class="${i===w?'on':''}">${i+1}. ${s}</span>`).join('')}</div>${body}
+ <div class="row" style="margin-top:14px">${w>0?'<button class="btn" data-x="wz-prev">Voltar</button>':''}${w<3?'<button class="btn pri" data-x="wz-next">Continuar</button>':'<button class="btn pri" data-x="wz-done">Salvar e enviar ao SmartGuard</button>'}</div>`);
+}
+
+function liveGrid(cid){
+ const L=camsOf(cid).filter(c=>c.st!=='pausada').slice(0,cid?8:9);
+ return `<div class="live"><div class="cams">${L.map((c,i)=>`<button class="cam" data-live="${c.id}" type="button">${scene(c,{clock:true,person:i===0,walk:i===0,box:i===0,px:.45})}<span class="meta"><span><b>${esc(c.nome)}</b>${cid?'':' · '+esc(cli(c.cliente).nome)}</span>${tag(c.st)}</span></button>`).join('')}</div></div>`;
+}
+const livePend=pend('Pendente: validar','O ao vivo usa o subfluxo, servido por um servidor de mídia (ex.: MediaMTX ou go2rtc) pelo túnel, direto ao navegador. O vídeo nunca passa pela API. Depende do teste 4.6 e consome o upload do cliente enquanto alguém assiste.');
+V.aovivo=()=>head('Ao vivo','Grade de câmeras dos clientes. Todo acesso da equipe a vídeo de cliente fica registrado na auditoria (LGPD).')+livePend+liveGrid(null);
+function liveModal(id){
+ const c=camOf(id);
+ aud(st.area==='adm'?'Ana Prado':'Responsável · '+cli(c.cliente).nome,c.cliente,'video.ver','Ao vivo · '+c.nome+' (subfluxo)');
+ openModal(`<div class="row sp"><h2>${esc(c.nome)} · ${esc(cli(c.cliente).nome)}</h2>${tag(c.st)}</div>${scene(c,{clock:true,zone:true,person:true,walk:true,box:true,px:.5})}
+ <div class="row" style="margin-top:10px"><span class="tag plain">subfluxo 640×360 · 5 q/s · ~0,4 Mbps</span><span class="tag blue">registrado na auditoria: video.ver</span></div>
+ <div class="row" style="margin-top:10px"><button class="btn" data-x="foto">Tirar foto</button><button class="btn" data-x="principal">Ver em alta resolução</button></div>`);
+}
+
+V.gateways=()=>{
+ const est=S.gateways.filter(g=>!g.cliente).length;
+ return head('Gateways','Um por cliente. Abre o túnel WireGuard de saída (não precisa mexer no roteador do cliente) e só deixa passar as câmeras, nas portas de vídeo e foto.','<button class="btn pri" data-x="prep-gw">Preparar gateway</button>')+
+ pend('Pendente: Fase 1','Modelo do gateway, configuração automática e ações remotas dependem da bateria de testes do laboratório (Teste 4: queda de energia, internet, CGNAT, 4G, isolamento). Os botões de ação ficam desligados até lá.')+
+ `<div class="kpis"><div class="kpi"><span>Online</span><b>${S.gateways.filter(g=>g.status==='online').length}</b></div><div class="kpi"><span>Offline</span><b>${S.gateways.filter(g=>g.status==='offline').length}</b></div><div class="kpi"><span>A caminho</span><b>${S.gateways.filter(g=>g.status==='enviado').length}</b></div><div class="kpi"><span>Preparados</span><b>${S.gateways.filter(g=>g.status==='preparado').length+est}</b></div></div>
+ <div class="card scroll"><table class="stack"><thead><tr><th>Série</th><th>Cliente</th><th>Status</th><th>Último aperto de mão</th><th>IP no túnel</th><th>Bloco das câmeras</th><th>Rede da casa</th><th>Ações remotas</th></tr></thead><tbody>
+ ${S.gateways.map(g=>`<tr><td class="nw"><b>${esc(g.serie)}</b><br><span class="mut" style="font-size:12px">${esc(g.modelo)}</span></td><td>${g.cliente?esc(cli(g.cliente).nome):'—'}</td><td>${tag(g.status)}</td><td class="nw">${g.hs!=null?rel(g.hs):(g.rastreio?'rastreio '+esc(g.rastreio):'—')}</td><td class="nw">${esc(g.ip)}</td><td class="nw">${esc(g.bloco)}</td><td class="nw">${esc(g.rede||'—')}</td><td><div class="row"><button class="btn sm" disabled title="Pendente: Fase 1">Buscar câmeras</button><button class="btn sm" disabled title="Pendente: Fase 1">Reiniciar</button></div></td></tr>`).join('')}
+ </tbody></table></div>`;
+};
+function prepGwModal(){
+ const n=Math.max(...S.gateways.map(g=>g.id))+1;
+ openModal(`<h2>Preparar gateway</h2><p class="mut">A API gera o par de chaves, reserva os endereços e monta a configuração. O técnico roda <b>1 comando</b> na bancada e cola a etiqueta com QR code. Meta: 5 minutos por aparelho.</p>
+ <div class="grid g2"><div class="card"><h3>O que a API reservou</h3><p style="margin:0">Série GW-2612-${p2(n)}<br>IP no túnel <b>172.30.0.${n}</b><br>Bloco das câmeras <b>10.200.${n}.0/24</b><br>Chave pública <span class="mut">gerada, a privada vai só para o aparelho</span></p></div>
+ <div class="card"><h3>Status</h3><p style="margin:0">${tag('preparado')} vai para o estoque até ser vinculado a um cliente.</p></div></div>
+ <h3 style="margin:12px 0 6px">Configuração gerada (modelo, não testado)</h3>
+ <pre>[Interface]
+PrivateKey = (gerada no aparelho)
+Address    = 172.30.0.${n}/32
+
+[Peer]  # hub na nuvem
+PublicKey  = (chave do hub)
+Endpoint   = hub.exemplo.com.br:51820
+AllowedIPs = 172.30.0.0/16
+PersistentKeepalive = 25
+
+# tradução das câmeras: 10.200.${n}.0/24 &lt;-&gt; rede descoberta no DHCP
+# netmap + masquerade; só portas 554 (vídeo) e 80 (foto) das câmeras</pre>
+ <div class="row" style="margin-top:12px"><button class="btn pri" data-x="gw-salvar" data-n="${n}">Reservar no banco</button></div>`);
+}
+
+function iaView(cid){
+ const L=camsOf(cid).filter(c=>c.st!=='pausada');
+ if(!L.length)return head(cid?'Zonas e horários':'Funções da IA','')+'<div class="card"><p style="margin:0">Nenhuma câmera ativa ainda. Assim que o gateway encontrar as câmeras e elas forem escolhidas, as zonas e os horários aparecem aqui.</p></div>';
+ if(!L.find(c=>c.id===st.iaCam))st.iaCam=L[0].id;
+ const c=camOf(st.iaCam);
+ const sel=`<label class="f">Câmera<select id="ia-cam">${L.map(k=>`<option value="${k.id}" ${k.id===c.id?'selected':''}>${cid?'':esc(cli(k.cliente).nome)+' · '}${esc(k.nome)}</option>`).join('')}</select></label>`;
+ const adv=!cid;
+ return head(cid?'Zonas e horários':'Funções da IA','Desenhe a área que importa e escolha quando os alertas valem. Tudo é salvo no banco e a configuração do SmartGuard é gerada a partir dele, nunca editada à mão.')+
+ `<div class="grid g21"><div class="card">${sel}
+  <p class="mut" style="font-size:13px;margin:10px 0 6px">Clique na imagem para acrescentar pontos à zona. Deixe de fora rua, calçada e árvores.</p>
+  <div class="editor" id="ed">${scene(c,{})}<svg class="z" id="zsvg" viewBox="0 0 320 180" preserveAspectRatio="none"></svg></div>
+  <div class="row" style="margin-top:8px"><button class="btn sm" data-x="z-undo">Desfazer ponto</button><button class="btn sm" data-x="z-clear">Limpar</button><button class="btn sm" data-x="z-def">Zona padrão</button><span class="mut" id="zn" style="font-size:13px"></span></div>
+  <h3 style="margin:16px 0 6px">Horário armado</h3>
+  <div class="row" style="margin-bottom:8px"><button class="btn sm" data-x="h-com">Comércio fechado 19h–7h</button><button class="btn sm" data-x="h-res">Noite 23h–6h</button><button class="btn sm" data-x="h-all">Sempre</button><button class="btn sm" data-x="h-none">Nunca</button></div>
+  <div class="sched" id="sched"></div>
+  <p class="mut" style="font-size:12px;margin:6px 0 0">Fuso do cliente: ${esc(cli(c.cliente).fuso)}. Arraste para pintar várias horas.</p>
+ </div>
+ <div class="grid" style="align-content:start">
+  <div class="card"><h3>O que detectar</h3>
+   ${[['person','Pessoa'],['car','Veículo'],['animal','Animal (para ignorar com mais rigor)']].map(([k,l])=>`<label class="row" style="min-height:36px"><input type="checkbox" data-obj="${k}" ${c.obj[k]?'checked':''} style="min-height:auto;width:18px;height:18px"> ${l}</label>`).join('')}
+   ${adv?`<details open><summary>Ajuste fino</summary>
+   <label class="f">Confiança mínima: <span id="v-score">${pct(c.score)}</span><input type="range" min="0.4" max="0.9" step="0.01" value="${c.score}" data-rng="score"></label>
+   <label class="f">Limiar para virar alerta: <span id="v-limiar">${pct(c.limiar)}</span><input type="range" min="0.5" max="0.95" step="0.01" value="${c.limiar}" data-rng="limiar"></label>
+   <label class="f">Tamanho mínimo da pessoa: <span id="v-area">${dec(c.area*100)}% da imagem</span><input type="range" min="0.002" max="0.08" step="0.001" value="${c.area}" data-rng="area"></label>
+   <label class="f">Anti-repetição: <span id="v-anti">${c.anti} min</span><input type="range" min="0" max="10" step="1" value="${c.anti}" data-rng="anti"></label></details>`:'<p class="mut" style="font-size:13px">A sensibilidade é ajustada pela nossa equipe a partir das suas avaliações de alarme falso.</p>'}
+   <button class="btn pri" data-x="ia-save" style="margin-top:10px">Salvar e aplicar</button></div>
+  ${adv?`<div class="card"><div class="row sp"><h3>Configuração gerada</h3><button class="btn sm" data-x="copy-yaml">Copiar</button></div>
+   <p class="mut" style="font-size:12px;margin:0 0 6px">Formato do Frigate (plano B), só para ilustrar o gerador. O SmartGuard já puxa as regras da API, mas hoje são globais; falta regra por câmera (docs/02, seção 4.9).</p><pre id="yaml"></pre></div>`:''}
+ </div></div>`;
+}
+V.ia=()=>iaView(null);
+function slug(t){return t.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'')}
+function yaml(c){
+ const k=cli(c.cliente),obj=Object.keys(c.obj).filter(x=>c.obj[x]).map(x=>x==='animal'?'cat, dog':x);
+ const faixas=c.horas.map((d,i)=>DIAS[i]+': '+(d.every(Boolean)?'dia todo':d.some(Boolean)?d.map((v,h)=>v?h:null).filter(v=>v!=null).length+' h':'desligado')).join(' | ');
+ return `# gerado a partir do banco · cliente ${k.id} · versão da config ${3+k.id%3}
+cameras:
+  c${k.id}_${slug(c.nome)}:
+    ffmpeg:
+      inputs:
+        - path: rtsp://{USUARIO}:{SENHA}@${camAddr(c)}:554${c.fab==='Hikvision'?'/Streaming/Channels/'+c.canal+'02':'/cam/realmonitor?channel='+c.canal+'&subtype=1'}
+          roles: [detect]
+    detect: {width: 640, height: 360, fps: 5}
+    objects:
+      track: [${obj.join(', ')}]
+      filters:
+        person: {min_score: ${c.score.toFixed(2)}, threshold: ${c.limiar.toFixed(2)}, min_area: ${Math.round(c.area*640*360)}}
+    zones:
+      area_armada:
+        coordinates: ${c.zona.map(p=>p[0].toFixed(3)+','+p[1].toFixed(3)).join(',')}
+    review:
+      alerts:
+        required_zones: [area_armada]
+# horário armado e anti-repetição (${c.anti} min) ficam na API:
+# ${faixas}`;
+}
+function drawZone(){
+ const c=camOf(st.iaCam),z=$('#zsvg');if(!z)return;
+ const pts=c.zona.map(p=>p[0]*320+','+p[1]*180).join(' ');
+ z.innerHTML=(c.zona.length>=3?`<polygon points="${pts}" fill="rgba(34,197,94,.2)" stroke="#22c55e" stroke-width="1.5"/>`:`<polyline points="${pts}" fill="none" stroke="#22c55e" stroke-width="1.5"/>`)+c.zona.map(p=>`<circle cx="${p[0]*320}" cy="${p[1]*180}" r="3.5" fill="#22c55e" stroke="#0b1120"/>`).join('');
+ $('#zn').textContent=c.zona.length<3?'A zona precisa de pelo menos 3 pontos.':c.zona.length+' pontos';
+ const y=$('#yaml');if(y)y.textContent=yaml(c);
+}
+function drawSched(){
+ const c=camOf(st.iaCam),el=$('#sched');if(!el)return;
+ let h='<span></span>';for(let i=0;i<24;i++)h+=`<span class="h">${i%3===0?i:''}</span>`;
+ c.horas.forEach((d,di)=>{h+=`<span class="d">${DIAS[di]}</span>`+d.map((v,hi)=>`<button type="button" class="cell ${v?'on':''}" data-d="${di}" data-h="${hi}" aria-label="${DIAS[di]} ${hi}h ${v?'armado':'desarmado'}"></button>`).join('')});
+ el.innerHTML=h;
+ const y=$('#yaml');if(y)y.textContent=yaml(c);
+}
+
+function occList(cid){
+ let L=occsOf(cid).filter(o=>(!st.ftipo||o.tipo===st.ftipo)&&(!st.fav||(st.fav==='sem'?!o.av:o.av===st.fav)));
+ const total=L.length;L=L.slice(0,60);
+ return `<div class="row" style="margin-bottom:12px"><select id="ftipo"><option value="">Todos os tipos</option>${Object.entries(TIPO).map(([k,v])=>`<option value="${k}" ${st.ftipo===k?'selected':''}>${v}</option>`).join('')}</select>
+ <select id="fav"><option value="">Qualquer avaliação</option><option value="sem" ${st.fav==='sem'?'selected':''}>Sem avaliação</option><option value="verdadeiro" ${st.fav==='verdadeiro'?'selected':''}>Verdadeiro</option><option value="falso" ${st.fav==='falso'?'selected':''}>Alarme falso</option></select><span class="mut">${total} ocorrências${total>60?', mostrando as 60 mais recentes':''}</span></div>
+ <div class="list">${L.map(o=>{const c=o.cam?camOf(o.cam):null;const d=new Date(o.t);return `<div class="occ" data-occ="${o.id}">${c?scene(c,{person:o.tipo==='pessoa_na_zona',box:o.tipo==='pessoa_na_zona',conf:o.conf,px:o.px,t:o.t,zone:o.tipo==='pessoa_na_zona'}):`<div class="shot" style="display:grid;place-items:center;color:#ef4444;font-weight:700;font-size:12px">GATEWAY</div>`}
+ <div><b>${TIPO[o.tipo]}</b>${c?' · '+esc(c.nome):''}<br><span class="mut" style="font-size:13px">${cid?'':esc(cli(o.cliente).nome)+' · '}${dm(d)} às ${hm(d)}${o.conf?' · confiança '+pct(o.conf):''}${o.lat?' · alerta em '+dec(o.lat)+' s':''}</span>${o.causa?`<br><span class="mut" style="font-size:13px">Causa: ${esc(o.causa)}</span>`:''}</div>
+ <div class="row">${o.tipo!=='pessoa_na_zona'?'':o.av?tag(o.av):`<button class="btn sm" data-av="verdadeiro" data-id="${o.id}">Verdadeiro</button><button class="btn sm dan" data-av="falso" data-id="${o.id}">Alarme falso</button>`}</div></div>`}).join('')||'<p class="mut">Nenhuma ocorrência com esse filtro.</p>'}</div>`;
+}
+V.ocorrencias=()=>head('Ocorrências','Histórico com foto e clipe curto. A avaliação "verdadeiro / alarme falso" de cada cliente é o que nos diz se a IA está boa.')+`<p class="sample">Fotos e clipes ficam guardados por 30 dias e depois são apagados automaticamente (LGPD).</p>`+occList(null);
+function occModal(id){
+ const o=S.ocorrencias.find(x=>x.id===id),c=o.cam?camOf(o.cam):null,d=new Date(o.t);
+ const ns=S.notifs.filter(n=>n.occ===id);
+ openModal(`<div class="row sp"><h2>${TIPO[o.tipo]}${c?' · '+esc(c.nome):''}</h2>${o.av?tag(o.av):''}</div><p class="mut">${esc(cli(o.cliente).nome)} · ${dm(d)} às ${hm(d)}:${p2(d.getSeconds())}</p>
+ ${c?scene(c,{person:o.tipo==='pessoa_na_zona',box:o.tipo==='pessoa_na_zona',conf:o.conf,px:o.px,t:o.t,zone:true}):''}
+ ${c&&o.tipo==='pessoa_na_zona'?`<div class="row" style="margin-top:10px"><button class="btn" data-x="clip">Ver clipe (10 s)</button><div class="meter" style="flex:1;min-width:120px"><i id="clipbar" style="width:0%"></i></div></div>`:''}
+ <h3 style="margin:14px 0 6px">Notificações</h3>${ns.map(n=>`<div class="item"><span>${n.canal==='telegram'?'Telegram':'WhatsApp'}</span><span class="row">${tag(n.st)}${n.lat?'<span class="mut nw">'+dec(n.lat)+' s após a detecção</span>':'<span class="mut">aguardando liberação do canal</span>'}</span></div>`).join('')}`);
+}
+
+function relView(cid){
+ const id=cid||st.relCli,c=cli(id),cs=camsOf(id),os=occsOf(id).filter(o=>o.tipo==='pessoa_na_zona');
+ const dias=[];for(let d=6;d>=0;d--){const a=today0-d*DAY,b=a+DAY;const x=os.filter(o=>o.t>=a&&o.t<b);dias.push({l:dm(new Date(a)),v:x.filter(o=>o.av==='verdadeiro').length,f:x.filter(o=>o.av==='falso').length,s:x.filter(o=>!o.av).length})}
+ const mx=Math.max(1,...dias.map(d=>d.v+d.f+d.s));
+ const porCam=cs.map(k=>({k,f:os.filter(o=>o.cam===k.id&&o.av==='falso').length,t:os.filter(o=>o.cam===k.id).length}));
+ const lat=os.map(o=>o.lat).sort((a,b)=>a-b),med=lat.length?lat[Math.floor(lat.length/2)]:0;
+ const g=gwOf(id),disp=g.status==='online'?99.4:g.status==='offline'?(id===10?57.1:96.8):0;
+ const csv=['data,verdadeiros,falsos,sem_avaliacao',...dias.map(d=>`${d.l},${d.v},${d.f},${d.s}`)].join('\n');
+ relView.csv=csv;
+ return head(cid?'Relatório da semana':'Relatórios',cid?'Como foram as últimas 7 noites nas suas câmeras.':'Métricas por cliente, as mesmas que decidem o Portão 3 do piloto.',(cid?'':`<select id="rel-cli">${S.clientes.map(k=>`<option value="${k.id}" ${k.id===id?'selected':''}>${esc(k.nome)}</option>`).join('')}</select>`)+'<button class="btn" data-x="copy-csv">Copiar CSV</button>')+
+ `<div class="kpis"><div class="kpi"><span>Alertas na semana</span><b>${os.length}</b></div><div class="kpi"><span>Alarmes falsos por câmera</span><b>${(porCam.reduce((a,p)=>a+p.f,0)/Math.max(1,cs.length)).toFixed(1).replace('.',',')}</b><small>meta ≤ 1 por semana</small></div><div class="kpi"><span>Tempo até o alerta</span><b>${lat.length?dec(med)+' s':'—'}</b><small>mediana · meta &lt; 10 s</small></div><div class="kpi"><span>Gateway disponível</span><b>${disp.toString().replace('.',',')}%</b><small>últimos 7 dias</small></div></div>
+ <div class="grid g2"><div class="card"><h2>Alertas por noite</h2>
+  <div class="bars" style="height:180px">${dias.map(d=>`<div><em>${d.v+d.f+d.s||''}</em><span style="display:flex;flex-direction:column;justify-content:flex-end;width:100%;height:${(d.v+d.f+d.s)/mx*100}%"><i style="height:${d.f/Math.max(1,d.v+d.f+d.s)*100}%;background:var(--bad);border-radius:4px 4px 0 0"></i><i style="height:${d.s/Math.max(1,d.v+d.f+d.s)*100}%;background:var(--card2);border-radius:0"></i><i class="n" style="height:${d.v/Math.max(1,d.v+d.f+d.s)*100}%;border-radius:0"></i></span><em>${d.l}</em></div>`).join('')}</div>
+  <p class="mut" style="font-size:13px;margin:8px 0 0"><span class="tag ok plain">verdadeiro</span> <span class="tag bad plain">alarme falso</span> <span class="tag plain">sem avaliação</span></p></div>
+ <div class="card"><h2>Alarmes falsos por câmera</h2>${porCam.map(p=>`<div style="margin-bottom:10px"><div class="row sp"><span>${esc(p.k.nome)}</span><span class="mut nw">${p.f} falsos de ${p.t}</span></div><div class="meter"><i class="${p.f>1?'b':''}" style="width:${Math.min(100,p.f/3*100)}%"></i></div></div>`).join('')}<p class="mut" style="font-size:13px">A barra enche em 3 falsos; acima de 1 por semana, revisar a zona ou a sensibilidade.</p></div></div>`;
+}
+V.relatorios=()=>relView(null);
+
+function alertView(cid){
+ const c=cid?cli(cid):null;
+ const ex=S.ocorrencias.find(o=>o.tipo==='pessoa_na_zona'&&(!cid||o.cliente===cid))||null;const ec=ex?camOf(ex.cam):camsOf(cid)[0];
+ const bub=ec?`${scene(ec,{person:true,box:true,conf:ex?ex.conf:.87,px:ex?ex.px:.5,t:ex?ex.t:NOW.getTime()})}<b>Pessoa na zona · ${esc(ec.nome)}</b><br>${esc(cli(ec.cliente).nome)} · ${hm(new Date(ex?ex.t:NOW))}<br>`:'<b>Pessoa na zona · Porta da loja</b><br>Exemplo · 02:14<br>';
+ const ns=S.notifs.filter(n=>!cid||S.ocorrencias.find(o=>o.id===n.occ).cliente===cid);
+ const tgL=ns.filter(n=>n.canal==='telegram'&&n.lat),tmed=tgL.length?tgL.map(n=>n.lat).sort((a,b)=>a-b)[Math.floor(tgL.length/2)]:0;
+ return head(cid?'Alertas':'Telegram e WhatsApp','Quando a IA detecta uma pessoa na zona, no horário armado, a API manda a foto no celular. No máximo 1 alerta por câmera a cada 2 minutos.')+
+ `<div class="grid g21"><div class="grid" style="align-content:start">
+ <div class="card"><div class="row sp"><h3>Telegram</h3>${tag('ativa')}</div><p class="mut" style="margin:4px 0 0">Gratuito no uso normal. Canal padrão do MVP. ${cid?'Seu chat está conectado.':ns.filter(n=>n.canal==='telegram').length+' mensagens na semana · mediana '+dec(tmed)+' s.'}</p></div>
+ <div class="card"><div class="row sp"><h3>WhatsApp</h3>${tag('pendente')}</div>
+  ${pend('Pendente','O SmartGuard já tem envio pela Meta Cloud API, mas a Meta cobra por mensagem de utilidade e o preço oficial ainda não foi confirmado (docs/pendencias.md). Cada alerta tem custo variável por câmera. As mensagens ficam na fila até o canal ser liberado.')}
+  ${cid?`<label class="row"><input type="checkbox" id="wa-on" ${c.wa?'checked':''} style="min-height:auto;width:18px;height:18px"> Quero receber também por WhatsApp</label>`:`<p class="mut" style="margin:0">${S.clientes.filter(k=>k.wa).length} clientes pediram WhatsApp · ${ns.filter(n=>n.canal==='whatsapp').length} mensagens na fila.</p>`}</div>
+ ${cid?'':`<div class="card scroll"><h3>Por cliente</h3><table class="stack"><thead><tr><th>Cliente</th><th>Telegram</th><th>WhatsApp</th></tr></thead><tbody>${S.clientes.map(k=>`<tr><td>${esc(k.nome)}</td><td>${k.tg?tag('ativa'):'—'}</td><td>${k.wa?tag('pendente'):'—'}</td></tr>`).join('')}</tbody></table></div>`}
+ </div>
+ <div class="card"><h3 style="text-align:center">Como chega no celular</h3><div class="phone"><div class="bubble">${bub}<span style="color:#566275">Toque para ver o clipe. Foi alarme falso? Responda "falso".</span></div></div></div></div>`;
+}
+V.alertas=()=>alertView(null);
+
+V.planos=()=>{
+ const rec=S.cobrancas.filter(b=>b.venc.getMonth()===11),pago=rec.filter(b=>b.st==='paga').reduce((a,b)=>a+b.valor,0),pen=rec.filter(b=>b.st==='pendente').reduce((a,b)=>a+b.valor,0),atr=S.cobrancas.filter(b=>b.st==='atrasada');
+ return head('Planos e mensalidades','Os três planos são hipóteses de preço para testar nas conversas com comerciantes (docs/05, seção 7). Não são decisão.')+
+ `<div class="grid g3" style="margin-bottom:14px">${PLANOS.map(p=>{const n=S.clientes.filter(c=>c.plano===p.id).length;return `<div class="card"><div class="row sp"><h2>Plano ${esc(p.nome)}</h2>${hip}</div><p style="margin:6px 0">${esc(p.desc)}</p><p class="mut" style="margin:0">${n} clientes · com 2 câmeras: <b>${brl(p.calc(2))}</b> · com 4: <b>${brl(p.calc(4))}</b></p></div>`}).join('')}</div>
+ <p class="sample">Em todos: adesão de R$ 149 (devolvida se o gravador for incompatível) e plano anual com 15% de desconto.</p>
+ <div class="kpis"><div class="kpi"><span>Recebido em dezembro</span><b>${brl(pago)}</b></div><div class="kpi"><span>A receber em dezembro</span><b>${brl(pen)}</b></div><div class="kpi"><span>Em atraso</span><b>${brl(atr.reduce((a,b)=>a+b.valor,0))}</b><small>${atr.length} cobranças</small></div><div class="kpi"><span>Em teste grátis</span><b>${S.clientes.filter(c=>c.ass==='teste').length}</b></div></div>
+ ${pend('Fase 4','Cobrança automática (ex.: Asaas: cartão, Pix Automático e boleto) entra só depois do piloto. Até lá, as cobranças são lançadas à mão.')}
+ <div class="card scroll"><table class="stack"><thead><tr><th>Cliente</th><th>Vencimento</th><th class="n">Valor</th><th>Forma</th><th>Status</th><th></th></tr></thead><tbody>
+ ${S.cobrancas.slice().sort((a,b)=>b.venc-a.venc).slice(0,30).map((b,i)=>`<tr><td>${esc(cli(b.cliente).nome)}</td><td class="nw">${dm(b.venc)}/${b.venc.getFullYear()}</td><td class="n">${brl(b.valor)}</td><td>${{pix:'Pix',pix_automatico:'Pix Automático',cartao:'Cartão',boleto:'Boleto'}[b.forma]}</td><td>${tag(b.st)}</td><td>${b.st!=='paga'?`<button class="btn sm" data-pagar="${S.cobrancas.indexOf(b)}">Marcar paga</button>`:''}</td></tr>`).join('')}
+ </tbody></table></div>`;
+};
+
+function supView(cid){
+ const L=S.chamados.filter(c=>!cid||c.cliente===cid);
+ const tot=S.chamados.reduce((a,c)=>a+c.min,0),ncli=new Set(S.chamados.map(c=>c.cliente)).size;
+ return head('Suporte',cid?'Fale com a gente. Pelo túnel conseguimos testar o gateway e as câmeras sem ir até você.':'Chamados e minutos gastos. O custo de suporte por cliente é uma das alavancas da viabilidade (docs/05).')+
+ (cid?'':`<div class="kpis"><div class="kpi"><span>Abertos</span><b>${L.filter(c=>c.st!=='resolvido').length}</b></div><div class="kpi"><span>Minutos no mês</span><b>${tot}</b></div><div class="kpi"><span>Por cliente atendido</span><b>${Math.round(tot/Math.max(1,ncli))} min</b><small>meta ≤ 30 min/cliente/mês</small></div></div>`)+
+ `<div class="grid ${cid?'g2':''}">${cid?`<div class="card"><h3>Abrir chamado</h3><form id="fsup" class="grid"><label class="f">Assunto<input id="s-as" required placeholder="Ex.: câmera da garagem sem imagem"></label><label class="f">O que aconteceu<textarea id="s-de" rows="4"></textarea></label><button class="btn pri" type="submit">Enviar</button></form></div>`:''}
+ <div class="card scroll"><table class="stack"><thead><tr><th>Nº</th><th>Assunto</th>${cid?'':'<th>Cliente</th>'}<th>Status</th><th>Aberto</th>${cid?'':'<th class="n">Min</th>'}</tr></thead><tbody>
+ ${L.map(c=>`<tr><td class="nw">#${c.id}</td><td>${esc(c.assunto)}</td>${cid?'':`<td>${esc(cli(c.cliente).nome)}</td>`}<td>${tag(c.st)}</td><td class="nw">${rel(NOW-c.t)}</td>${cid?'':`<td class="n">${c.min}</td>`}</tr>`).join('')||'<tr><td colspan="6" class="mut">Nenhum chamado.</td></tr>'}
+ </tbody></table></div></div>`;
+}
+V.suporte=()=>supView(null);
+
+V.acessos=()=>head('Acessos e auditoria','Cada cliente vê só os próprios dados: todo registro tem cliente_id e o banco reforça com Row Level Security. Equipe interna usa segundo fator.')+
+ `<div class="grid g2"><div class="card scroll"><h2>Usuários</h2><table class="stack"><thead><tr><th>Nome</th><th>Papel</th><th>2º fator</th><th>Último acesso</th></tr></thead><tbody>
+ ${S.usuarios.map(u=>`<tr><td>${esc(u.nome)}<br><span class="mut" style="font-size:12px">${esc(u.email)}</span></td><td>${tag(u.papel)}</td><td>${u.f2?'<span class="tag ok">Ativo</span>':(u.papel==='admin'||u.papel==='suporte'?'<span class="tag bad">Obrigatório</span>':'<span class="mut">opcional</span>')}</td><td class="nw">${rel(NOW-u.ult)}</td></tr>`).join('')}
+ </tbody></table></div>
+ <div class="card scroll"><h2>Quem fez o quê</h2><p class="mut" style="font-size:13px;margin:0 0 8px">Só recebe inserções; ninguém edita nem apaga. Abrir o ao vivo de um cliente gera uma linha aqui.</p><table class="stack"><thead><tr><th>Quando</th><th>Quem</th><th>Ação</th><th>Detalhe</th></tr></thead><tbody>
+ ${S.auditoria.slice(0,25).map(a=>`<tr><td class="nw">${rel(Date.now()-a.t)}</td><td>${esc(a.u)}</td><td><span class="tag plain">${esc(a.acao)}</span></td><td>${esc(a.det)}${a.c?' · '+esc(cli(a.c).nome):''}</td></tr>`).join('')}
+ </tbody></table></div></div>`;
+
+V.pendencias=()=>{
+ const P=[
+  ['Gateway','Modelo (hEX ou OpenWrt), configuração em 1 comando, tradução 10.200.x.y, isolamento da rede da casa, ações remotas','Teste 4 do laboratório, Fase 1 (R$ 260–680)','Gateways, Adicionar câmeras'],
+  ['Ao vivo','Servidor de mídia pelo túnel até o navegador, consumo de upload do cliente','Teste 4.6 + prova com MediaMTX/go2rtc','Ao vivo'],
+  ['Capacidade por câmera','vCPU e Mbps por câmera, quantas câmeras por servidor','Teste 1 (bancada) e 4.10 (no VPS)','Visão geral'],
+  ['SmartGuard: licença','Código auditado em 09/12/2026: usa YOLOv8 da Ultralytics (AGPL-3.0) e o repositório não tem arquivo de licença','Trocar o modelo ou comprar a licença Enterprise; cessão escrita do código para a empresa (docs/04, seção 1)','Funções da IA'],
+  ['SmartGuard: segurança','O serviço de visão entrega fotos sem login, o webhook de cobrança não confere assinatura e há chaves padrão no código','Corrigir antes de qualquer cliente real (docs/06, seção 4.1 e prototipo/backlog-integracao.md)','Ao vivo, Ocorrências, Planos'],
+  ['SmartGuard: integração','Lê o fluxo principal (não o subfluxo), regras de IA globais e não por câmera, gateway nunca fica offline','Seção 4.9 do docs/02','Câmeras, Funções da IA, Gateways'],
+  ['Alarmes falsos e acerto à noite','≤ 1 falso por câmera por semana e 19 de 20 invasões detectadas','Testes 2 e 3 (7 noites)','Relatórios'],
+  ['WhatsApp','Preço por mensagem da Meta e fornecedor','Pesquisa (pendencias.md)','Telegram e WhatsApp'],
+  ['Preço dos planos','Hipóteses A, B e C','10 conversas com comerciantes e 3 com instaladores','Planos e mensalidades'],
+  ['Cobrança automática','Asaas ou similar, Pix Automático','Fase 4','Planos e mensalidades'],
+  ['Jurídico','Se precisa de autorização da PF; textos comerciais sem "24h" ou "central"','Parecer do advogado','Todo texto voltado ao cliente']
+ ];
+ return head('Pendências','O que nesta maquete ainda é suposição. Cada linha diz o que falta, como vamos descobrir e qual tela depende disso.')+
+ `<div class="card scroll"><table class="stack"><thead><tr><th>Assunto</th><th>O que falta saber</th><th>Como descobrir</th><th>Telas afetadas</th></tr></thead><tbody>${P.map(p=>`<tr><td><b>${p[0]}</b></td><td>${esc(p[1])}</td><td>${esc(p[2])}</td><td>${esc(p[3])}</td></tr>`).join('')}</tbody></table></div>`;
+};
+
+/* área do cliente */
+V['c-inicio']=()=>{
+ const c=cli(st.cid),cs=camsOf(c.id),os=occsOf(c.id).filter(o=>o.tipo==='pessoa_na_zona').slice(0,3),g=gwOf(c.id);
+ const mon=cs.filter(k=>k.st==='monitorando').length;
+ const ok=cs.length>0&&g.status==='online'&&mon===cs.length;
+ return head('Olá, '+c.nome,'')+
+ `<div class="status" style="${ok?'':'background:var(--warnbg);border-color:var(--warn)'}"><span class="dot" style="${ok?'':'background:var(--warn);box-shadow:0 0 0 6px var(--warnbg)'}"></span><div><h2>${ok?'Tudo funcionando':cs.length?'Atenção em alguma câmera':'Instalação em andamento'}</h2><p style="margin:4px 0 0">${mon} de ${cs.length} câmeras com IA ligada · alertas valem ${c.tipo==='pf'?'das 23h às 6h':'das 19h às 7h e aos domingos'} · gateway ${LAB[g.status][0].toLowerCase()}</p></div></div>
+ <h2 style="margin:18px 0 10px">Suas câmeras</h2><div class="cams">${cs.map(k=>`<button class="cam" type="button" data-live="${k.id}">${scene(k,{zone:true,clock:true})}<span class="meta"><b>${esc(k.nome)}</b>${tag(k.st)}</span></button>`).join('')}</div>
+ <h2 style="margin:18px 0 10px">Últimos alertas</h2><div class="list">${os.map(o=>{const k=camOf(o.cam),d=new Date(o.t);return `<div class="occ" data-occ="${o.id}">${scene(k,{person:true,box:true,conf:o.conf,px:o.px,t:o.t})}<div><b>Pessoa na zona · ${esc(k.nome)}</b><br><span class="mut" style="font-size:13px">${dm(d)} às ${hm(d)}</span></div><div class="row">${o.av?tag(o.av):`<button class="btn sm" data-av="verdadeiro" data-id="${o.id}">Verdadeiro</button><button class="btn sm dan" data-av="falso" data-id="${o.id}">Alarme falso</button>`}</div></div>`}).join('')||'<p class="mut">Nenhum alerta ainda.</p>'}</div>`;
+};
+V['c-aovivo']=()=>head('Ao vivo','Imagem leve (subfluxo) direto da sua câmera. A gravação completa continua no seu gravador.')+livePend+liveGrid(st.cid);
+V['c-ocorrencias']=()=>head('Ocorrências','Suas detecções dos últimos 30 dias. Marcar "alarme falso" nos ajuda a calibrar a IA para o seu local.')+occList(st.cid);
+V['c-ia']=()=>iaView(st.cid);
+V['c-alertas']=()=>alertView(st.cid)+relView(st.cid);
+V['c-plano']=()=>{
+ const c=cli(st.cid),p=PLANOS.find(x=>x.id===c.plano),bs=S.cobrancas.filter(b=>b.cliente===c.id).sort((a,b)=>b.venc-a.venc);
+ return head('Meu plano','')+`<div class="grid g2"><div class="card"><div class="row sp"><h2>Plano ${esc(p.nome)}</h2>${tag(c.ass)}</div><p style="font:800 32px/1.1 Syne,sans-serif;margin:10px 0">${brl(mensal(c))}<span class="mut" style="font:500 15px Manrope">/mês</span></p><p class="mut" style="margin:0">${esc(p.desc)} · ${camsOf(c.id).length} câmeras · vence todo dia ${c.venc}</p></div>
+ <div class="card scroll"><h3>Cobranças</h3><table class="stack"><thead><tr><th>Vencimento</th><th class="n">Valor</th><th>Status</th></tr></thead><tbody>${bs.map(b=>`<tr><td>${dm(b.venc)}/${b.venc.getFullYear()}</td><td class="n">${brl(b.valor)}</td><td>${tag(b.st)}</td></tr>`).join('')||'<tr><td colspan="3" class="mut">Período de teste: nenhuma cobrança ainda.</td></tr>'}</tbody></table></div></div>`;
+};
+V['c-suporte']=()=>supView(st.cid);
+
+/* ---------- roteamento e eventos ---------- */
+function route(){
+ let r=location.hash.slice(1);
+ const L=(st.area==='adm'?ADM:CLI).map(x=>x[0]);
+ if(!V[r]){r=L[0]}
+ const isCli=r.startsWith('c-');
+ if(isCli!==(st.area==='cli')){st.area=isCli?'cli':'adm';save()}
+ renderNav(r);
+ $('#main').innerHTML=V[r]();
+ drawZone();drawSched();
+ window.scrollTo(0,0);
+}
+const rerender=()=>{const y=window.scrollY;const r=location.hash.slice(1);renderNav(r||'');$('#main').innerHTML=(V[r]||V[(st.area==='adm'?ADM:CLI)[0][0]])();drawZone();drawSched();window.scrollTo(0,y)};
+window.addEventListener('hashchange',route);
+$('#b-adm').addEventListener('click',()=>{st.area='adm';save();location.hash='visao'});
+$('#b-cli').addEventListener('click',()=>{st.area='cli';save();location.hash='c-inicio'});
+$('#ov').addEventListener('click',e=>{if(e.target.id==='ov')closeModal()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
+
+document.addEventListener('input',e=>{
+ const t=e.target;
+ if(t.id==='q'){st.q=t.value;const p=t.selectionStart;rerender();const n=$('#q');n.focus();n.setSelectionRange(p,p)}
+ if(t.dataset.rng){const c=camOf(st.iaCam),k=t.dataset.rng;c[k]=+t.value;const lab=$('#v-'+k);if(lab)lab.textContent=k==='area'?dec(c.area*100)+'% da imagem':k==='anti'?c.anti+' min':pct(c[k]);drawZone()}
+});
+document.addEventListener('change',e=>{
+ const t=e.target;
+ if(t.id==='fst'){st.fst=t.value;rerender()}
+ if(t.id==='ftipo'){st.ftipo=t.value;rerender()}
+ if(t.id==='fav'){st.fav=t.value;rerender()}
+ if(t.id==='ia-cam'){st.iaCam=+t.value;rerender()}
+ if(t.id==='rel-cli'){st.relCli=+t.value;rerender()}
+ if(t.id==='cen'){cenario=t.value;rerender()}
+ if(t.dataset.obj){camOf(st.iaCam).obj[t.dataset.obj]=t.checked;drawZone()}
+ if(t.id==='wa-on'){cli(st.cid).wa=t.checked;toast(t.checked?'Pedido registrado. O WhatsApp começa quando o canal for liberado.':'WhatsApp desligado para esta conta.')}
+});
+document.addEventListener('submit',e=>{
+ e.preventDefault();
+ if(e.target.id==='fcli'){
+  const nome=$('#n-nome').value.trim(),doc=$('#n-doc').value.replace(/\D/g,''),cid=$('#n-cid').value.trim(),uf=$('#n-uf').value.trim().toUpperCase(),em=$('#n-em').value.trim();
+  const err=!nome?'Informe o nome.':!(doc.length===11||doc.length===14)?'CPF tem 11 dígitos e CNPJ tem 14.':!cid?'Informe a cidade.':!/^[A-Z]{2}$/.test(uf)?'UF com 2 letras.':!/.+@.+\..+/.test(em)?'E-mail inválido.':'';
+  if(err){$('#n-err').textContent=err;return}
+  const id=Math.max(...S.clientes.map(c=>c.id))+1;
+  S.clientes.push({id,nome,tipo:doc.length===11?'pf':'pj',cidade:cid,uf,status:'instalando',plano:$('#n-pl').value,ass:'teste',fab:'Intelbras',fuso:FUSO[uf]||'America/Sao_Paulo',venc:10,doc:'•••'+doc.slice(-4),tg:true,wa:false,email:em,desde:new Date()});
+  const gn=Math.max(...S.gateways.map(g=>g.id))+1;
+  S.gateways.push({id:gn,cliente:id,serie:'GW-2612-'+p2(gn)+'N',modelo:'a definir no Portão 2',status:'preparado',hs:null,ip:'172.30.0.'+gn,bloco:'10.200.'+gn+'.0/24',rede:'',ver:'cfg v1',rastreio:''});
+  aud('Ana Prado',id,'cliente.criar',nome+' · bloco 10.200.'+gn+'.0/24 reservado');
+  closeModal();toast('Cliente criado. Bloco 10.200.'+gn+'.0/24 reservado para as câmeras.');rerender();
+ }
+ if(e.target.id==='fsup'){
+  const as=$('#s-as').value.trim();if(!as){$('#s-as').focus();return}
+  S.chamados.unshift({id:Math.max(...S.chamados.map(c=>c.id))+1,cliente:st.cid,assunto:as,st:'aberto',min:0,t:Date.now()});
+  toast('Chamado aberto. Respondemos pelo Telegram ou por e-mail.');rerender();
+ }
+});
+
+let paint=null;
+document.addEventListener('pointerdown',e=>{
+ const cell=e.target.closest('.cell');
+ if(cell){e.preventDefault();const c=camOf(st.iaCam),d=+cell.dataset.d,h=+cell.dataset.h;paint=!c.horas[d][h];c.horas[d][h]=paint;cell.classList.toggle('on',paint);return}
+});
+document.addEventListener('pointerover',e=>{
+ if(paint===null)return;const cell=e.target.closest('.cell');if(!cell)return;
+ const c=camOf(st.iaCam);c.horas[+cell.dataset.d][+cell.dataset.h]=paint;cell.classList.toggle('on',paint);
+});
+document.addEventListener('pointerup',()=>{if(paint!==null){paint=null;const y=$('#yaml');if(y)y.textContent=yaml(camOf(st.iaCam))}});
+
+document.addEventListener('click',e=>{
+ const t=e.target;
+ const ed=t.closest('#ed');
+ if(ed){const r=ed.getBoundingClientRect();const c=camOf(st.iaCam);c.zona.push([Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))]);drawZone();return}
+ const av=t.closest('[data-av]');
+ if(av){e.stopPropagation();const o=S.ocorrencias.find(x=>x.id===+av.dataset.id);o.av=av.dataset.av;if(o.av==='falso')o.causa='Marcado pelo '+(st.area==='cli'?'cliente':'suporte');aud(st.area==='cli'?'Responsável · '+cli(o.cliente).nome:'Ana Prado',o.cliente,'ocorrencia.avaliar',o.av==='falso'?'Alarme falso':'Verdadeiro');toast(o.av==='falso'?'Marcado como alarme falso. Vamos revisar a zona e a sensibilidade.':'Obrigado. Isso confirma que a IA acertou.');rerender();return}
+ const pg=t.closest('[data-pagar]');
+ if(pg){const b=S.cobrancas[+pg.dataset.pagar];b.st='paga';toast('Cobrança marcada como paga.');rerender();return}
+ const rc=t.closest('[data-cli]');if(rc){clienteModal(+rc.dataset.cli);return}
+ const rcam=t.closest('[data-cam]');if(rcam){liveModal(+rcam.dataset.cam);return}
+ const lv=t.closest('[data-live]');if(lv){liveModal(+lv.dataset.live);return}
+ const oc=t.closest('[data-occ]');if(oc){occModal(+oc.dataset.occ);return}
+ const x=t.closest('[data-x]');if(!x)return;
+ const a=x.dataset.x,c=camOf(st.iaCam);
+ const H=f=>{c.horas=c.horas.map((d,di)=>d.map((v,h)=>f(di,h)));drawSched()};
+ ({
+  close:closeModal,
+  'novo-cliente':novoClienteModal,
+  'ver-como':()=>{st.cid=+x.dataset.id;st.area='cli';save();closeModal();location.hash='c-inicio';route()},
+  'add-cam':()=>{st.wizard=0;addCamModal()},
+  'wz-next':()=>{st.wizard++;addCamModal()},
+  'wz-prev':()=>{st.wizard--;addCamModal()},
+  'wz-done':()=>{closeModal();toast('Câmeras salvas no banco. A API gera a configuração e envia ao SmartGuard (integração pendente).')},
+  'prep-gw':prepGwModal,
+  'gw-salvar':()=>{const n=+x.dataset.n;S.gateways.push({id:n,cliente:null,serie:'GW-2612-'+p2(n),modelo:'a definir no Portão 2',status:'preparado',hs:null,ip:'172.30.0.'+n,bloco:'10.200.'+n+'.0/24',rede:'',ver:'cfg v1',rastreio:''});aud('Ana Prado',null,'gateway.preparar','GW-2612-'+p2(n));closeModal();toast('Gateway reservado: 172.30.0.'+n+' e 10.200.'+n+'.0/24.');rerender()},
+  foto:()=>toast('Foto salva no histórico do cliente.'),
+  principal:()=>toast('O fluxo principal consome 2 a 4 Mbps do upload do cliente. Use só quando precisar de detalhe.'),
+  clip:()=>{const b=$('#clipbar');if(!b)return;let p=0;clearInterval(V.clipT);V.clipT=setInterval(()=>{p+=5;b.style.width=p+'%';if(p>=100)clearInterval(V.clipT)},100)},
+  'z-undo':()=>{c.zona.pop();drawZone()},
+  'z-clear':()=>{c.zona=[];drawZone()},
+  'z-def':()=>{c.zona=[[.1,.5],[.9,.5],[.95,1],[.05,1]];drawZone()},
+  'h-com':()=>H((d,h)=>d===0||h>=19||h<7),
+  'h-res':()=>H((d,h)=>h>=23||h<6),
+  'h-all':()=>H(()=>true),
+  'h-none':()=>H(()=>false),
+  'ia-save':()=>{if(c.zona.length<3){toast('A zona precisa de pelo menos 3 pontos.');return}aud(st.area==='cli'?'Responsável · '+cli(c.cliente).nome:'Ana Prado',c.cliente,'zona.editar',c.nome);toast('Salvo no banco. Configuração gerada; aplicação no motor fica para quando a integração com o SmartGuard estiver pronta.')},
+  'copy-yaml':()=>{navigator.clipboard.writeText(yaml(c)).then(()=>toast('Configuração copiada.'),()=>toast('Não foi possível copiar aqui.'))},
+  'copy-csv':()=>{navigator.clipboard.writeText(relView.csv||'').then(()=>toast('CSV copiado.'),()=>toast('Não foi possível copiar aqui.'))}
+ }[a]||(()=>{}))();
+});
+
+/* relógio das imagens ao vivo */
+setInterval(()=>{const d=new Date();const s=`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())} ${hm(d)}:${p2(d.getSeconds())}`;document.querySelectorAll('.clk').forEach(n=>n.textContent=s)},1000);
+
+if(!location.hash)location.hash=st.area==='adm'?'visao':'c-inicio';
+route();
+}
+</script>
+</body>
+</html>

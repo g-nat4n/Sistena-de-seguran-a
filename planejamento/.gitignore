@@ -1,0 +1,21 @@
+# Segredos — nunca versionar
+.env
+*.key
+wg*.conf
+
+# Dados gerados pelo laboratório
+laboratorio/frigate/midia/
+laboratorio/frigate/config/*.db
+laboratorio/frigate/config/*.db-*
+laboratorio/frigate/config/model_cache/
+laboratorio/frigate/config/backup_config.yaml
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Node
+node_modules/
+.next/
