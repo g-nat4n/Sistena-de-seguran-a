@@ -1,4 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Plus } from 'lucide-react'
+import { AddCamerasWizard } from '../components/cameras/AddCamerasWizard'
+import { CustomerHome } from '../components/customer/CustomerHome'
 import { PageHeader } from '../components/ui/PageHeader'
 import { SelectField } from '../components/ui/SelectField'
 import { TextField } from '../components/ui/TextField'
@@ -7,7 +10,14 @@ import { createCompanyCamera, fetchCompanyCameras, fetchCompanyStores } from '..
 import type { CompanyCameraItem, CompanyStoreItem } from '../types/company'
 
 export function CamerasPage() {
+  const { isOperator, isCustomer } = useAuth()
+  if (isCustomer && !isOperator) return <CustomerHome />
+  return <OperatorCamerasPage />
+}
+
+function OperatorCamerasPage() {
   const { isOperator } = useAuth()
+  const [wizardOpen, setWizardOpen] = useState(false)
   const [cameras, setCameras] = useState<CompanyCameraItem[]>([])
   const [stores, setStores] = useState<CompanyStoreItem[]>([])
   const [message, setMessage] = useState<string | null>(null)
@@ -38,12 +48,31 @@ export function CamerasPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Câmeras" description="Cadastro e status online/offline por loja." />
+      <PageHeader
+        title="Câmeras"
+        description="Cadastro e status online/offline por loja. A IA lê o subfluxo; o gravador do cliente continua gravando tudo."
+        action={
+          isOperator && !wizardOpen ? (
+            <button
+              type="button"
+              onClick={() => setWizardOpen(true)}
+              className="inline-flex items-center gap-2 rounded-lg bg-sg-green px-3 py-2 text-sm font-semibold text-[#06210f]"
+            >
+              <Plus size={16} /> Adicionar câmeras
+            </button>
+          ) : null
+        }
+      />
+      {isOperator && wizardOpen ? (
+        <AddCamerasWizard onClose={() => setWizardOpen(false)} onSaved={() => void load().catch(() => undefined)} />
+      ) : null}
       {message ? <p className="rounded-lg border border-sg-border bg-sg-card px-3 py-2 text-sm text-sg-muted">{message}</p> : null}
 
       {isOperator ? (
+        <details className="rounded-xl border border-sg-border bg-sg-card/60 p-3">
+          <summary className="cursor-pointer text-sm font-semibold text-sg-muted">Cadastro manual (sem RTSP)</summary>
         <form
-          className="grid gap-3 rounded-xl border border-sg-border bg-sg-card/90 p-4 sm:grid-cols-2"
+          className="mt-3 grid gap-3 sm:grid-cols-2"
           onSubmit={(e) => {
             e.preventDefault()
             if (!form.storeId) return
@@ -87,6 +116,7 @@ export function CamerasPage() {
             Criar câmera
           </button>
         </form>
+        </details>
       ) : null}
 
       <div className="overflow-x-auto rounded-xl border border-sg-border bg-sg-card/90 p-4">
