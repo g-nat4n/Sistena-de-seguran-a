@@ -22,7 +22,7 @@ import { useAlertNotifications } from '../hooks/useAlertNotifications'
 const baseNavItems = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/monitoramento', label: 'Monitoramento', icon: Video },
-  { to: '/alertas', label: 'Central de Alertas', icon: Bell },
+  { to: '/alertas', label: 'Alertas', icon: Bell },
   { to: '/historico', label: 'Histórico', icon: History },
   { to: '/cameras', label: 'Câmeras', icon: Camera },
   { to: '/simulador', label: 'Simulador', icon: Sparkles },
@@ -61,7 +61,7 @@ export function AppLayout() {
           </div>
           <div>
             <p className="font-display text-sm font-bold tracking-wide text-sg-text">SmartGuard AI</p>
-            <p className="text-[11px] text-sg-muted">Monitoramento inteligente</p>
+            <p className="text-[11px] text-sg-muted">Alertas por IA</p>
           </div>
         </div>
 

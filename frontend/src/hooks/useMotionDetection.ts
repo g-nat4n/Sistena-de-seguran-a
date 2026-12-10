@@ -47,7 +47,7 @@ export function useMotionDetection({
   const [level, setLevel] = useState<'idle' | 'low' | 'suspicious'>('idle')
   const [lastTriggerAt, setLastTriggerAt] = useState<number | null>(null)
   const [activeRules, setActiveRules] = useState<string[]>([
-    'Movimentação suspeita',
+    'Movimento detectado',
     'Permanência incomum',
     'Fora do horário (se aplicável)',
   ])
@@ -70,8 +70,8 @@ export function useMotionDetection({
     afterHoursRef.current = afterHours
     setActiveRules(
       afterHours
-        ? ['Movimentação suspeita', 'Permanência incomum', 'Fora do horário']
-        : ['Movimentação suspeita', 'Permanência incomum'],
+        ? ['Movimento detectado', 'Permanência incomum', 'Fora do horário']
+        : ['Movimento detectado', 'Permanência incomum'],
     )
   }, [afterHours])
 
@@ -139,7 +139,7 @@ export function useMotionDetection({
         }
       }
 
-      // Regra 1: movimentação suspeita (mudança forte e sustentada na cena)
+      // Regra 1: movimento detectado (mudança forte e sustentada na cena)
       if (nextLevel === 'suspicious') {
         streakRef.current += 1
       } else {

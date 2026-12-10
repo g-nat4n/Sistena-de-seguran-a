@@ -99,11 +99,11 @@ Com o stream **iniciado**, o Vision Service:
 3. Tracking anônimo por centróide
 4. Regras comportamentais:
    - `UNUSUAL_DWELL` — muito tempo quase parado (loitering)
-   - `POSSIBLE_CONCEALMENT` — padrão mão→tronco/quadril (suspeita de ocultação)
+   - `POSSIBLE_CONCEALMENT` — padrão mão→tronco/quadril (sinal para revisão humana)
    - `SUSPICIOUS_MOVEMENT` — presença de pessoa (cooldown maior)
 5. Snapshot anotado em `ai/data/evidence` → backend (`simulated=false`)
 
-**Não** há reconhecimento facial. **Não** declara furto/crime automaticamente — só sinaliza para revisão humana.
+**Não** há reconhecimento facial. **Não** acusa ninguém — só sinaliza para revisão humana.
 
 Variáveis úteis:
 

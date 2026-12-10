@@ -24,10 +24,10 @@ BEHAVIOR_CATALOG: list[BehaviorDef] = [
     ),
     BehaviorDef(
         "POSSIBLE_CONCEALMENT",
-        "Possível ocultação de mercadoria",
+        "Mão junto ao corpo, revisar",
         "HIGH",
         "active",
-        "Mão em direção ao tronco com trajetória compatível com ocultação.",
+        "Mão em direção ao tronco com trajetória (sinal para revisão humana).",
     ),
     BehaviorDef(
         "UNUSUAL_DWELL",
@@ -87,7 +87,7 @@ BEHAVIOR_CATALOG: list[BehaviorDef] = [
     ),
     BehaviorDef(
         "SUSPICIOUS_MOVEMENT",
-        "Movimentação suspeita",
+        "Movimento detectado",
         "LOW",
         "active",
         "Fallback genérico de presença/movimento.",

@@ -44,9 +44,9 @@ Não há sincronização automática entre PCs. Instalar em outro computador cri
 
 ## Notificações, detecção e evidência
 
-- Toast flutuante no canto do Windows (estilo SmartGuard, com **ATENÇÃO**)
+- Toast flutuante no canto do Windows (estilo SmartGuard, com o tipo do evento e a câmera)
 - Dentro do app: ícone de **sino** no topo (lista estilo Facebook)
-- Central de Alertas: tela completa de eventos
+- Alertas: tela completa de eventos
 - Com stream RTSP **iniciado**, a detecção fica ligada (permanência / comportamento anônimo)
 - No alerta real: **snapshot** + **clip curto (~6s)** quando houver buffer de frames
 - Sem YOLO embutido, o Vision usa fallback HOG (mais fraco que YOLO, mas gera alerta)

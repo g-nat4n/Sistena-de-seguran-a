@@ -1,13 +1,13 @@
 # Catálogo oficial de comportamentos — SmartGuard
 
-Sinais **anônimos** para revisão humana. Nenhum tipo declara furto ou identifica pessoa.
+Sinais **anônimos** para revisão humana. Nenhum tipo acusa ou identifica pessoa.
 
 ## Catálogo
 
 | Código | Nome (PT) | Prioridade | Status no código | Como detecta |
 |---|---|---|---|---|
 | `PERSON_PASSING` | Pessoa passando | LOW | Ativo | Track se deslocando pela cena |
-| `POSSIBLE_CONCEALMENT` | Possível ocultação de mercadoria | HIGH | Ativo | Pose: mão → tronco com trajetória |
+| `POSSIBLE_CONCEALMENT` | Mão junto ao corpo, revisar | HIGH | Ativo | Pose: mão → tronco com trajetória |
 | `UNUSUAL_DWELL` | Permanência incomum | MEDIUM | Ativo | Tempo parado + pouco deslocamento |
 | `POSSIBLE_CARRYING` | Possível carregamento de objeto | MEDIUM | Ativo (heurística) | Punhos à frente do tronco por N frames |
 | `LINE_CROSSING` | Passagem de limite | HIGH | Ativo se zona/linha configurada | Tripwire (linha virtual) |
@@ -16,7 +16,7 @@ Sinais **anônimos** para revisão humana. Nenhum tipo declara furto ou identifi
 | `RAPID_MOVEMENT` | Movimento brusco / corrida | MEDIUM | Ativo | Path recente alto em pouco tempo |
 | `RESTRICTED_AREA_ENTRY` | Entrada em área restrita | CRITICAL | Ativo se polígono configurado | Centróide dentro do polígono |
 | `AFTER_HOURS_MOVEMENT` | Movimentação fora do horário | HIGH | Ativo (app/regras de horário) | Movimento + janela de horário |
-| `SUSPICIOUS_MOVEMENT` | Movimentação suspeita (genérico) | LOW/MEDIUM | Ativo (fallback) | Presença estável ou motion genérico |
+| `SUSPICIOUS_MOVEMENT` | Movimento detectado (genérico) | LOW/MEDIUM | Ativo (fallback) | Presença estável ou motion genérico |
 
 ## Extra (já no código)
 

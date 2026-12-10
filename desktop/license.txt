@@ -1,5 +1,5 @@
 SmartGuard AI
-Software de monitoramento inteligente para lojas.
+Software de alertas por IA para as câmeras que o cliente já tem.
 
 Cada instalação possui banco local independente.
 Não utilize para reconhecimento facial ou acusação automática de crime.

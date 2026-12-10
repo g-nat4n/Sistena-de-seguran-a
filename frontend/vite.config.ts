@@ -18,7 +18,7 @@ export default defineConfig({
       manifest: {
         name: 'SmartGuard AI',
         short_name: 'SmartGuard',
-        description: 'Monitoramento inteligente para lojas',
+        description: 'Alertas por IA nas câmeras que você já tem',
         theme_color: '#0b1120',
         background_color: '#0b1120',
         display: 'standalone',

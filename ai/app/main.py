@@ -23,8 +23,8 @@ app = FastAPI(
     version="0.5.0",
     description=(
         "RTSP + YOLO-Pose: catálogo de comportamentos anônimos "
-        "(passagem, permanência, ocultação, limite, retirada, etc.). "
-        "Sem reconhecimento facial. Não declara furto automaticamente."
+        "(passagem, permanência, mão junto ao corpo, limite, retirada, etc.). "
+        "Sem reconhecimento facial. Não acusa ninguém: todo evento é para revisão humana."
     ),
 )
 

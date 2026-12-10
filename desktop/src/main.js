@@ -1065,7 +1065,7 @@ ipcMain.on('toast-dismiss', (_e, payload = {}) => {
 function pushInAppNotification({ title, body, alertId }) {
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.webContents.send('in-app-notification', {
-      title: String(title || 'ATENÇÃO · SmartGuard'),
+      title: String(title || 'Alerta · SmartGuard'),
       body: String(body || ''),
       alertId: alertId != null ? String(alertId) : '',
     })
@@ -1073,7 +1073,7 @@ function pushInAppNotification({ title, body, alertId }) {
 }
 
 ipcMain.handle('show-notification', async (_e, payload = {}) => {
-  const title = String(payload.title || 'ATENÇÃO · SmartGuard')
+  const title = String(payload.title || 'Alerta · SmartGuard')
   const body = String(payload.body || '')
   const alertId = payload.alertId != null ? String(payload.alertId) : ''
 
@@ -1224,7 +1224,7 @@ if (gotTheLock) {
     if (!app.isPackaged) {
       const testHook = http.createServer((req, res) => {
         if (req.method === 'POST' && req.url === '/__test_notify') {
-          const title = 'ATENÇÃO · Movimento suspeito'
+          const title = 'Movimento detectado'
           const body = 'Se você está vendo isto, a notificação estilizada está OK.\nCâmera: Entrada'
           showStyledToast({ title, body, alertId: 'test' })
           pushInAppNotification({ title, body, alertId: 'test' })

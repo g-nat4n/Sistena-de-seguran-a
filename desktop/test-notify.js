@@ -30,7 +30,7 @@ function showStyledToast() {
 
   toastWindow.loadFile(path.join(__dirname, 'toast', 'index.html'), {
     query: {
-      title: 'ATENÇÃO · Movimento suspeito',
+      title: 'Movimento detectado',
       body: 'Se você está vendo isto, a notificação estilizada está OK.\nCâmera: Entrada',
       alertId: 'test',
     },
