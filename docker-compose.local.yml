@@ -28,6 +28,8 @@ services:
         condition: service_healthy
     environment:
       SPRING_PROFILES_ACTIVE: postgres
+      # Desenvolvimento local: aceita os segredos de exemplo abaixo. Nunca usar em produção.
+      ALLOW_DEV_SECRETS: "true"
       DB_URL: jdbc:postgresql://postgres:5432/smartguard
       DB_USERNAME: smartguard
       DB_PASSWORD: ${POSTGRES_PASSWORD:-smartguard}

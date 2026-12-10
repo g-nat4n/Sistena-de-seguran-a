@@ -31,14 +31,20 @@ smartguard:
     permit-all: ${SECURITY_PERMIT_ALL:false}
     login-max-attempts: ${LOGIN_MAX_ATTEMPTS:5}
     login-lock-seconds: ${LOGIN_LOCK_SECONDS:60}
+    # Modo estrito (padrão no perfil postgres): não sobe com segredo vazio, curto ou de exemplo.
+    strict-secrets: ${STRICT_SECRETS:false}
+    # Só para desenvolvimento local com Postgres (docker-compose.local.yml). Nunca em produção.
+    allow-dev-secrets: ${ALLOW_DEV_SECRETS:false}
+  # Sem valor padrão: na nuvem, defina JWT_SECRET, CRYPTO_SECRET e VISION_SERVICE_TOKEN
+  # (gere com `openssl rand -base64 32`). O perfil sqlite (app desktop) mantém valores locais abaixo.
   jwt:
-    secret: ${JWT_SECRET:SmartGuardAiDevSecretKey_ChangeMe_32charsMin!!}
+    secret: ${JWT_SECRET:}
     expiration-ms: ${JWT_EXPIRATION_MS:86400000}
   crypto:
-    secret: ${CRYPTO_SECRET:SmartGuardCryptoDevKey_ChangeInProd_32b}
+    secret: ${CRYPTO_SECRET:}
   vision:
     base-url: ${VISION_BASE_URL:http://127.0.0.1:8090}
-    service-token: ${VISION_SERVICE_TOKEN:smartguard-vision-dev-token}
+    service-token: ${VISION_SERVICE_TOKEN:}
   evidence:
     dir: ${EVIDENCE_DIR:}
   network:
@@ -54,6 +60,10 @@ smartguard:
     credentials-json: ${FCM_CREDENTIALS_JSON:}
   backup:
     dir: ${BACKUP_DIR:}
+  billing:
+    # Token que o provedor de cobrança envia no cabeçalho abaixo. Sem ele, o webhook fica desligado.
+    webhook-token: ${BILLING_WEBHOOK_TOKEN:}
+    webhook-header: ${BILLING_WEBHOOK_HEADER:asaas-access-token}
 
 logging:
   level:
@@ -90,6 +100,14 @@ smartguard:
   db:
     engine: sqlite
     filename: seguranca_inteligente.db
+  # App desktop: cada instalação é local e ainda não recebe segredos próprios do instalador.
+  # Valores de exemplo aceitos com aviso no log (modo não estrito). Ver StartupSecretsValidator.
+  jwt:
+    secret: ${JWT_SECRET:SmartGuardAiDevSecretKey_ChangeMe_32charsMin!!}
+  crypto:
+    secret: ${CRYPTO_SECRET:SmartGuardCryptoDevKey_ChangeInProd_32b}
+  vision:
+    service-token: ${VISION_SERVICE_TOKEN:smartguard-vision-dev-token}
 
 
 

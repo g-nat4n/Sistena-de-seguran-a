@@ -8,9 +8,11 @@ import java.util.Date;
 import java.util.List;
 import javax.crypto.SecretKey;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.DependsOn;
 import org.springframework.stereotype.Service;
 
 @Service
+@DependsOn("startupSecretsValidator")
 public class JwtService {
 
     private final SecretKey secretKey;
