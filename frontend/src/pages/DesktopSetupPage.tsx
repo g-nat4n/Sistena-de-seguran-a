@@ -31,10 +31,14 @@ type DesktopApi = {
   }>
   getLanInfo?: () => Promise<{
     ips: string[]
+    preferredIp?: string
+    hasVpnIp?: boolean
     uiPort: number
     apiPort: number
     uiUrls: string[]
     apiUrls: string[]
+    cloudApiUrl?: string
+    cloudViewerUrl?: string
   }>
 }
 
@@ -51,14 +55,22 @@ export function DesktopSetupPage() {
   })
   const [lanInfo, setLanInfo] = useState<{
     ips: string[]
+    preferredIp?: string
+    hasVpnIp?: boolean
     uiPort: number
     apiPort: number
     uiUrls: string[]
     apiUrls: string[]
+    cloudApiUrl?: string
+    cloudViewerUrl?: string
   } | null>(null)
+  const [vpnIp, setVpnIp] = useState('')
   const [saved, setSaved] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const desktop = (window as unknown as { smartguardDesktop?: DesktopApi }).smartguardDesktop
+
+  const cloudApiUrl = vpnIp ? `http://${vpnIp}:${cfg.apiPort || 8080}/api` : lanInfo?.cloudApiUrl || ''
+  const cloudViewerUrl = vpnIp ? `http://${vpnIp}:8889` : lanInfo?.cloudViewerUrl || ''
 
   useEffect(() => {
     desktop?.getConfig?.().then((c) =>
@@ -76,7 +88,12 @@ export function DesktopSetupPage() {
         installRoot: c.installRoot,
       }),
     )
-    desktop?.getLanInfo?.().then(setLanInfo).catch(() => undefined)
+    desktop?.getLanInfo?.()
+      .then((info) => {
+        setLanInfo(info)
+        if (info.preferredIp) setVpnIp(info.preferredIp)
+      })
+      .catch(() => undefined)
   }, [desktop])
 
   useEffect(() => {
@@ -175,10 +192,16 @@ export function DesktopSetupPage() {
       </div>
 
       <div className="rounded-xl border border-sg-border bg-sg-card/70 p-4">
-        <p className="text-sm font-medium text-sg-text">Gateway cloud (MikroTik / VPN)</p>
+        <p className="text-sm font-medium text-sg-text">Pacote para o painel cloud (outra rede)</p>
         <p className="mt-1 text-xs text-sg-muted">
-          Cole a deviceKey gerada no painel cloud neste site. Sem isso o painel não lê câmeras/alertas da loja.
+          Gere a chave neste PC, copie os 3 campos e cole em <strong>Gateways / sites</strong> no painel.
+          O IP precisa ser o da <strong>WireGuard/VPN</strong> (não o Wi‑Fi da loja).
         </p>
+        {!lanInfo?.hasVpnIp ? (
+          <p className="mt-3 rounded-lg border border-sg-amber/40 bg-sg-amber/10 px-3 py-2 text-xs text-sg-amber">
+            WireGuard/VPN não detectada neste PC agora. Conecte o túnel e atualize o IP abaixo.
+          </p>
+        ) : null}
         <label className="mt-3 flex items-center gap-2 text-sm">
           <input
             type="checkbox"
@@ -188,18 +211,81 @@ export function DesktopSetupPage() {
           Habilitar gateway remoto
         </label>
         <label className="mt-3 block text-sm">
-          deviceKey do painel
-          <input
-            type="text"
+          IP do PC na VPN (WireGuard)
+          <select
             className="mt-1 w-full rounded-lg border border-sg-border bg-sg-card px-3 py-2 font-mono text-xs"
-            value={cfg.gatewayDeviceKey}
-            onChange={(e) => setCfg({ ...cfg, gatewayDeviceKey: e.target.value })}
-            placeholder="cole a chave do Sites / Gateways"
-            autoComplete="off"
-          />
+            value={vpnIp}
+            onChange={(e) => {
+              const ip = e.target.value
+              setVpnIp(ip)
+              setCfg((c) => ({ ...c, remoteViewerBaseUrl: ip ? `http://${ip}:8889` : '' }))
+            }}
+          >
+            <option value="">Selecione o IP</option>
+            {(lanInfo?.ips || []).map((ip) => (
+              <option key={ip} value={ip}>
+                {ip}
+              </option>
+            ))}
+          </select>
         </label>
         <label className="mt-3 block text-sm">
-          URL do viewer (MediaMTX) na VPN
+          deviceKey (cole a mesma no painel)
+          <div className="mt-1 flex gap-2">
+            <input
+              type="text"
+              className="w-full rounded-lg border border-sg-border bg-sg-card px-3 py-2 font-mono text-xs"
+              value={cfg.gatewayDeviceKey}
+              onChange={(e) => setCfg({ ...cfg, gatewayDeviceKey: e.target.value })}
+              placeholder="gere ou cole a chave"
+              autoComplete="off"
+            />
+            <button
+              type="button"
+              className="shrink-0 rounded-lg border border-sg-border px-3 py-2 text-xs text-sg-text"
+              onClick={() => {
+                const key = crypto.randomUUID().replace(/-/g, '')
+                setCfg((c) => ({
+                  ...c,
+                  gatewayDeviceKey: key,
+                  remoteViewerBaseUrl: vpnIp ? `http://${vpnIp}:8889` : c.remoteViewerBaseUrl,
+                  remoteGatewayEnabled: true,
+                }))
+                setSaved('deviceKey gerada. Salve e copie o pacote para o painel.')
+              }}
+            >
+              Gerar
+            </button>
+          </div>
+        </label>
+        <div className="mt-3 space-y-2 rounded-lg border border-sg-border bg-black/20 p-3 text-xs">
+          <p className="text-sg-text">Cole no painel cloud:</p>
+          <p className="break-all font-mono text-sg-muted">apiBaseUrl: {cloudApiUrl || '—'}</p>
+          <p className="break-all font-mono text-sg-muted">viewerBaseUrl: {cloudViewerUrl || '—'}</p>
+          <p className="break-all font-mono text-sg-muted">deviceKey: {cfg.gatewayDeviceKey || '—'}</p>
+          <button
+            type="button"
+            className="mt-1 rounded-lg bg-sg-blue px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
+            disabled={!cloudApiUrl || !cfg.gatewayDeviceKey}
+            onClick={async () => {
+              const pack = [
+                `apiBaseUrl=${cloudApiUrl}`,
+                `viewerBaseUrl=${cloudViewerUrl}`,
+                `deviceKey=${cfg.gatewayDeviceKey}`,
+              ].join('\n')
+              try {
+                await navigator.clipboard.writeText(pack)
+                setSaved('Pacote copiado. No painel: Gateways → Registrar site → cole esses campos.')
+              } catch {
+                setSaved(pack)
+              }
+            }}
+          >
+            Copiar pacote
+          </button>
+        </div>
+        <label className="mt-3 block text-sm">
+          URL do viewer (MediaMTX) salva neste PC
           <input
             type="text"
             className="mt-1 w-full rounded-lg border border-sg-border bg-sg-card px-3 py-2 font-mono text-xs"

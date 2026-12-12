@@ -1027,12 +1027,23 @@ ipcMain.handle('get-lan-info', () => {
   const ips = localIPv4s()
   const uiPort = config?.lanUiPort || 4173
   const apiPort = config?.apiPort || 8080
+  const preferredIp =
+    ips.find((ip) => ip.startsWith('10.')) ||
+    ips.find((ip) => ip.startsWith('100.')) ||
+    ips.find((ip) => ip.startsWith('192.168.')) ||
+    ips[0] ||
+    ''
+  const hasVpnIp = ips.some((ip) => ip.startsWith('10.') || ip.startsWith('100.'))
   return {
     ips,
+    preferredIp,
+    hasVpnIp,
     uiPort,
     apiPort,
     uiUrls: ips.map((ip) => `http://${ip}:${uiPort}`),
     apiUrls: ips.map((ip) => `http://${ip}:${apiPort}/api`),
+    cloudApiUrl: preferredIp ? `http://${preferredIp}:${apiPort}/api` : '',
+    cloudViewerUrl: preferredIp ? `http://${preferredIp}:8889` : '',
   }
 })
 ipcMain.handle('open-data-dir', async () => {

@@ -245,6 +245,7 @@ export interface GatewayPayload {
   apiBaseUrl?: string
   viewerBaseUrl?: string
   publicHost?: string
+  deviceKey?: string
   notes?: string
 }
 

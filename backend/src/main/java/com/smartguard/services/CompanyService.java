@@ -192,10 +192,19 @@ public class CompanyService {
             store = storeRepository.findById(request.storeId())
                     .orElseThrow(() -> new ResourceNotFoundException("Loja não encontrada: " + request.storeId()));
         }
+        String deviceKey = blankToNull(request.deviceKey());
+        if (deviceKey == null) {
+            deviceKey = UUID.randomUUID().toString().replace("-", "");
+        } else {
+            deviceKey = deviceKey.trim();
+            if (gatewayRepository.findByDeviceKey(deviceKey).isPresent()) {
+                throw new BusinessException("deviceKey já está em uso por outro gateway");
+            }
+        }
         Gateway gateway = Gateway.builder()
                 .customer(customer)
                 .store(store)
-                .deviceKey(UUID.randomUUID().toString().replace("-", ""))
+                .deviceKey(deviceKey)
                 .name(request.name().trim())
                 .gatewayType(parseGatewayType(request.gatewayType()))
                 .status(GatewayStatus.PENDING)

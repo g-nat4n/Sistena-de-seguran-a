@@ -12,6 +12,7 @@ public record GatewayRequest(
         @Size(max = 500) String apiBaseUrl,
         @Size(max = 500) String viewerBaseUrl,
         @Size(max = 255) String publicHost,
+        @Size(max = 64) String deviceKey,
         @Size(max = 500) String notes
 ) {
 }

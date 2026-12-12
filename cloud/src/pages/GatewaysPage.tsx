@@ -27,6 +27,7 @@ const emptyForm = {
   apiBaseUrl: '',
   viewerBaseUrl: '',
   publicHost: '',
+  deviceKey: '',
   notes: '',
 }
 
@@ -102,10 +103,17 @@ export function GatewaysPage() {
             apiBaseUrl: form.apiBaseUrl || undefined,
             viewerBaseUrl: form.viewerBaseUrl || undefined,
             publicHost: form.publicHost || undefined,
+            deviceKey: form.deviceKey || undefined,
             notes: form.notes || undefined,
           })
             .then(async (created) => {
               setMessage(`Site registrado · deviceKey ${created.deviceKey}`)
+              try {
+                await navigator.clipboard.writeText(created.deviceKey)
+                setMessage(`Site registrado · deviceKey copiada: ${created.deviceKey}`)
+              } catch {
+                /* ignore clipboard */
+              }
               setForm(emptyForm)
               await load()
             })
@@ -158,6 +166,12 @@ export function GatewaysPage() {
           onChange={(v) => setForm((f) => ({ ...f, publicHost: v }))}
           placeholder="endpoint WG ou IP"
         />
+        <TextField
+          label="deviceKey do PC da loja (opcional)"
+          value={form.deviceKey}
+          onChange={(v) => setForm((f) => ({ ...f, deviceKey: v }))}
+          placeholder="Cole a chave gerada em Este PC → Gateway"
+        />
         <TextField label="Notas" value={form.notes} onChange={(v) => setForm((f) => ({ ...f, notes: v }))} />
         <button
           disabled={busy || !form.customerId}
@@ -181,6 +195,15 @@ export function GatewaysPage() {
                 <p className={`mt-1 text-sm ${statusTone(g.status)}`}>{g.status}</p>
                 <p className="mt-1 font-mono text-[11px] text-sg-muted" title={g.deviceKey}>
                   deviceKey {g.deviceKey}
+                  <button
+                    type="button"
+                    className="ml-2 text-sg-blue underline"
+                    onClick={() => {
+                      void navigator.clipboard.writeText(g.deviceKey).then(() => setMessage('deviceKey copiada'))
+                    }}
+                  >
+                    copiar
+                  </button>
                 </p>
                 {g.apiBaseUrl ? <p className="mt-1 break-all text-[11px] text-sg-muted">API {g.apiBaseUrl}</p> : null}
                 {g.viewerBaseUrl ? (
