@@ -18,6 +18,7 @@ const DEFAULTS = {
   instanceId: '',
   remoteGatewayEnabled: true,
   remoteViewerBaseUrl: '',
+  gatewayDeviceKey: '',
   lanEnabled: true,
   lanUiPort: 4173,
 }
@@ -83,6 +84,7 @@ function loadConfig() {
   if (typeof cfg.keepApiOnExit !== 'boolean') cfg.keepApiOnExit = false
   if (typeof cfg.remoteGatewayEnabled !== 'boolean') cfg.remoteGatewayEnabled = true
   if (typeof cfg.remoteViewerBaseUrl !== 'string') cfg.remoteViewerBaseUrl = ''
+  if (typeof cfg.gatewayDeviceKey !== 'string') cfg.gatewayDeviceKey = ''
   if (typeof cfg.lanEnabled !== 'boolean') cfg.lanEnabled = true
   if (!cfg.lanUiPort) cfg.lanUiPort = 4173
 

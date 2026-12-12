@@ -1,11 +1,10 @@
 package com.smartguard.runtime;
 
 import jakarta.persistence.AttributeConverter;
-import jakarta.persistence.Converter;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 
-@Converter(autoApply = true)
+/** Aplicado só via {@link SqliteJpaMetadataBuilderContributor} (perfil sqlite). */
 public class LocalTimeStringConverter implements AttributeConverter<LocalTime, String> {
 
     private static final DateTimeFormatter FMT = DateTimeFormatter.ofPattern("HH:mm");

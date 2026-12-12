@@ -4,5 +4,10 @@
   "apiPort": 8080,
   "useHttps": false,
   "keepApiOnExit": false,
-  "clientId": ""
+  "clientId": "",
+  "remoteGatewayEnabled": true,
+  "remoteViewerBaseUrl": "http://10.10.0.2:8889",
+  "gatewayDeviceKey": "",
+  "lanEnabled": true,
+  "lanUiPort": 4173
 }

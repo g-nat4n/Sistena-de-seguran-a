@@ -1,13 +1,12 @@
 package com.smartguard.runtime;
 
 import jakarta.persistence.AttributeConverter;
-import jakarta.persistence.Converter;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 
-@Converter(autoApply = true)
+/** Aplicado só via {@link SqliteJpaMetadataBuilderContributor} (perfil sqlite). */
 public class InstantStringConverter implements AttributeConverter<Instant, String> {
 
     private static final DateTimeFormatter SQLITE_DT =

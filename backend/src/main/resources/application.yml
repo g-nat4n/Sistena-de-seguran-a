@@ -83,6 +83,7 @@ spring:
           time_zone: UTC
         type:
           preferred_instant_jdbc_type: VARCHAR
+        metadata_builder_contributor: com.smartguard.runtime.SqliteJpaMetadataBuilderContributor
   flyway:
     enabled: true
     locations: classpath:db/migration

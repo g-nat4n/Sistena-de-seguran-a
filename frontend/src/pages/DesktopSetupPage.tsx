@@ -7,6 +7,9 @@ type Cfg = {
   keepApiOnExit: boolean
   lanEnabled: boolean
   lanUiPort: number
+  remoteGatewayEnabled: boolean
+  remoteViewerBaseUrl: string
+  gatewayDeviceKey: string
   dataDir?: string
   instanceId?: string
   installRoot?: string
@@ -42,6 +45,9 @@ export function DesktopSetupPage() {
     keepApiOnExit: false,
     lanEnabled: true,
     lanUiPort: 4173,
+    remoteGatewayEnabled: true,
+    remoteViewerBaseUrl: '',
+    gatewayDeviceKey: '',
   })
   const [lanInfo, setLanInfo] = useState<{
     ips: string[]
@@ -62,6 +68,9 @@ export function DesktopSetupPage() {
         keepApiOnExit: Boolean(c.keepApiOnExit),
         lanEnabled: Boolean(c.lanEnabled ?? true),
         lanUiPort: Number(c.lanUiPort) || 4173,
+        remoteGatewayEnabled: Boolean(c.remoteGatewayEnabled ?? true),
+        remoteViewerBaseUrl: String(c.remoteViewerBaseUrl || ''),
+        gatewayDeviceKey: String(c.gatewayDeviceKey || ''),
         dataDir: c.dataDir,
         instanceId: c.instanceId,
         installRoot: c.installRoot,
@@ -166,6 +175,42 @@ export function DesktopSetupPage() {
       </div>
 
       <div className="rounded-xl border border-sg-border bg-sg-card/70 p-4">
+        <p className="text-sm font-medium text-sg-text">Gateway cloud (MikroTik / VPN)</p>
+        <p className="mt-1 text-xs text-sg-muted">
+          Cole a deviceKey gerada no painel cloud neste site. Sem isso o painel não lê câmeras/alertas da loja.
+        </p>
+        <label className="mt-3 flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={cfg.remoteGatewayEnabled}
+            onChange={(e) => setCfg({ ...cfg, remoteGatewayEnabled: e.target.checked })}
+          />
+          Habilitar gateway remoto
+        </label>
+        <label className="mt-3 block text-sm">
+          deviceKey do painel
+          <input
+            type="text"
+            className="mt-1 w-full rounded-lg border border-sg-border bg-sg-card px-3 py-2 font-mono text-xs"
+            value={cfg.gatewayDeviceKey}
+            onChange={(e) => setCfg({ ...cfg, gatewayDeviceKey: e.target.value })}
+            placeholder="cole a chave do Sites / Gateways"
+            autoComplete="off"
+          />
+        </label>
+        <label className="mt-3 block text-sm">
+          URL do viewer (MediaMTX) na VPN
+          <input
+            type="text"
+            className="mt-1 w-full rounded-lg border border-sg-border bg-sg-card px-3 py-2 font-mono text-xs"
+            value={cfg.remoteViewerBaseUrl}
+            onChange={(e) => setCfg({ ...cfg, remoteViewerBaseUrl: e.target.value })}
+            placeholder="http://10.10.0.2:8889"
+          />
+        </label>
+      </div>
+
+      <div className="rounded-xl border border-sg-border bg-sg-card/70 p-4">
         <p className="text-sm font-medium text-sg-text">Atualizações</p>
         <p className="mt-1 text-xs text-sg-muted">
           O app verifica novas versões no GitHub Releases. Quando baixar, reinicie para aplicar.
@@ -203,10 +248,13 @@ export function DesktopSetupPage() {
               keepApiOnExit: cfg.keepApiOnExit,
               lanEnabled: cfg.lanEnabled,
               lanUiPort: cfg.lanUiPort,
+              remoteGatewayEnabled: cfg.remoteGatewayEnabled,
+              remoteViewerBaseUrl: cfg.remoteViewerBaseUrl,
+              gatewayDeviceKey: cfg.gatewayDeviceKey,
             })
             const info = await desktop.getLanInfo?.()
             if (info) setLanInfo(info)
-            setSaved('Salvo. Reinicie o app se mudou a porta da API/LAN.')
+            setSaved('Salvo. Reinicie o app se mudou API, LAN ou deviceKey do gateway.')
           }}
         >
           Salvar
