@@ -1,8 +1,16 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { PageHeader } from '../components/ui/PageHeader'
 import { SelectField } from '../components/ui/SelectField'
 import { TextField } from '../components/ui/TextField'
-import { createGateway, fetchCompanyStores, fetchCustomers, fetchGateways } from '../services/companyService'
+import {
+  createGateway,
+  fetchCompanyStores,
+  fetchCustomers,
+  fetchGateways,
+  testGatewayHealth,
+  updateGatewayConnection,
+} from '../services/companyService'
 import type { CompanyStoreItem, CustomerItem, GatewayItem } from '../types/company'
 
 function statusTone(status: string) {
@@ -11,18 +19,32 @@ function statusTone(status: string) {
   return 'text-sg-muted'
 }
 
+const emptyForm = {
+  customerId: '',
+  storeId: '',
+  name: '',
+  gatewayType: 'MIKROTIK',
+  apiBaseUrl: '',
+  viewerBaseUrl: '',
+  publicHost: '',
+  notes: '',
+}
+
 export function GatewaysPage() {
   const [gateways, setGateways] = useState<GatewayItem[]>([])
   const [customers, setCustomers] = useState<CustomerItem[]>([])
   const [stores, setStores] = useState<CompanyStoreItem[]>([])
   const [message, setMessage] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const [form, setForm] = useState({
-    customerId: '',
-    storeId: '',
-    name: '',
+  const [editingId, setEditingId] = useState<number | null>(null)
+  const [edit, setEdit] = useState({
+    gatewayType: 'MIKROTIK',
+    apiBaseUrl: '',
+    viewerBaseUrl: '',
+    publicHost: '',
     notes: '',
   })
+  const [form, setForm] = useState(emptyForm)
 
   const customerOptions = useMemo(
     () => customers.map((c) => ({ value: String(c.id), label: c.name })),
@@ -46,11 +68,22 @@ export function GatewaysPage() {
     void load().catch((ex) => setMessage(ex instanceof Error ? ex.message : 'Falha ao carregar'))
   }, [])
 
+  const startEdit = (g: GatewayItem) => {
+    setEditingId(g.id)
+    setEdit({
+      gatewayType: g.gatewayType || 'GENERIC',
+      apiBaseUrl: g.apiBaseUrl || '',
+      viewerBaseUrl: g.viewerBaseUrl || '',
+      publicHost: g.publicHost || '',
+      notes: g.notes || '',
+    })
+  }
+
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Gateways"
-        description="Equipamentos de borda. A chave (deviceKey) é gerada no cadastro para pareamento futuro."
+        title="Gateways / sites"
+        description="Cadastre o site MikroTik com as URLs do PC SmartGuard na VPN. Teste a conexão e abra o acesso remoto."
       />
       {message ? <p className="rounded-lg border border-sg-border bg-sg-card px-3 py-2 text-sm text-sg-muted">{message}</p> : null}
 
@@ -65,11 +98,15 @@ export function GatewaysPage() {
             customerId: Number(form.customerId),
             storeId: form.storeId ? Number(form.storeId) : null,
             name: form.name,
+            gatewayType: form.gatewayType,
+            apiBaseUrl: form.apiBaseUrl || undefined,
+            viewerBaseUrl: form.viewerBaseUrl || undefined,
+            publicHost: form.publicHost || undefined,
             notes: form.notes || undefined,
           })
             .then(async (created) => {
-              setMessage(`Gateway registrado · chave ${created.deviceKey}`)
-              setForm({ customerId: '', storeId: '', name: '', notes: '' })
+              setMessage(`Site registrado · deviceKey ${created.deviceKey}`)
+              setForm(emptyForm)
               await load()
             })
             .catch((ex) => setMessage(ex instanceof Error ? ex.message : 'Falha'))
@@ -92,40 +129,174 @@ export function GatewaysPage() {
           allowEmpty
           emptyLabel="Sem loja"
         />
-        <TextField label="Nome do gateway" value={form.name} onChange={(v) => setForm((f) => ({ ...f, name: v }))} required />
+        <TextField label="Nome do site / gateway" value={form.name} onChange={(v) => setForm((f) => ({ ...f, name: v }))} required />
+        <SelectField
+          label="Tipo"
+          value={form.gatewayType}
+          onChange={(v) => setForm((f) => ({ ...f, gatewayType: v }))}
+          allowEmpty={false}
+          options={[
+            { value: 'MIKROTIK', label: 'MikroTik (VPN)' },
+            { value: 'GENERIC', label: 'Genérico' },
+          ]}
+        />
+        <TextField
+          label="API do PC (apiBaseUrl)"
+          value={form.apiBaseUrl}
+          onChange={(v) => setForm((f) => ({ ...f, apiBaseUrl: v }))}
+          placeholder="http://10.10.0.2:8080/api"
+        />
+        <TextField
+          label="Viewer MediaMTX (viewerBaseUrl)"
+          value={form.viewerBaseUrl}
+          onChange={(v) => setForm((f) => ({ ...f, viewerBaseUrl: v }))}
+          placeholder="http://10.10.0.2:8889"
+        />
+        <TextField
+          label="Host público / WireGuard (referência)"
+          value={form.publicHost}
+          onChange={(v) => setForm((f) => ({ ...f, publicHost: v }))}
+          placeholder="endpoint WG ou IP"
+        />
         <TextField label="Notas" value={form.notes} onChange={(v) => setForm((f) => ({ ...f, notes: v }))} />
         <button
           disabled={busy || !form.customerId}
           type="submit"
           className="rounded-lg bg-sg-blue px-3 py-2 text-sm text-white disabled:opacity-50 sm:col-span-2"
         >
-          Registrar gateway
+          Registrar site
         </button>
       </form>
 
-      <div className="overflow-x-auto rounded-xl border border-sg-border bg-sg-card/90 p-4">
-        <table className="w-full text-left text-sm">
-          <thead className="text-xs uppercase text-sg-muted">
-            <tr>
-              <th className="pb-2 pr-3">Nome</th>
-              <th className="pb-2 pr-3">Cliente</th>
-              <th className="pb-2 pr-3">Status</th>
-              <th className="pb-2">Device key</th>
-            </tr>
-          </thead>
-          <tbody>
-            {gateways.map((g) => (
-              <tr key={g.id} className="border-t border-sg-border/60">
-                <td className="py-2 pr-3 text-sg-text">{g.name}</td>
-                <td className="py-2 pr-3 text-sg-muted">{g.customerName}</td>
-                <td className={`py-2 pr-3 ${statusTone(g.status)}`}>{g.status}</td>
-                <td className="py-2 font-mono text-[11px] text-sg-muted" title={g.deviceKey}>
-                  {g.deviceKey}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="space-y-3">
+        {gateways.map((g) => (
+          <div key={g.id} className="rounded-xl border border-sg-border bg-sg-card/90 p-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="font-display text-base font-semibold text-sg-text">{g.name}</p>
+                <p className="mt-1 text-xs text-sg-muted">
+                  {g.customerName}
+                  {g.storeName ? ` · ${g.storeName}` : ''} · {g.gatewayType || 'GENERIC'}
+                </p>
+                <p className={`mt-1 text-sm ${statusTone(g.status)}`}>{g.status}</p>
+                <p className="mt-1 font-mono text-[11px] text-sg-muted" title={g.deviceKey}>
+                  deviceKey {g.deviceKey}
+                </p>
+                {g.apiBaseUrl ? <p className="mt-1 break-all text-[11px] text-sg-muted">API {g.apiBaseUrl}</p> : null}
+                {g.viewerBaseUrl ? (
+                  <p className="mt-0.5 break-all text-[11px] text-sg-muted">Viewer {g.viewerBaseUrl}</p>
+                ) : null}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  className="rounded-lg border border-sg-border px-3 py-1.5 text-xs text-sg-text hover:border-sg-blue/50"
+                  onClick={() => startEdit(g)}
+                >
+                  Configurar
+                </button>
+                <button
+                  type="button"
+                  className="rounded-lg border border-sg-border px-3 py-1.5 text-xs text-sg-text hover:border-sg-blue/50"
+                  disabled={busy}
+                  onClick={() => {
+                    setBusy(true)
+                    setMessage(null)
+                    void testGatewayHealth(g.id)
+                      .then(async (h) => {
+                        setMessage(
+                          h.online
+                            ? `ONLINE · ${h.latencyMs ?? '?'} ms · ${h.message}`
+                            : `OFFLINE · ${h.message}`,
+                        )
+                        await load()
+                      })
+                      .catch((ex) => setMessage(ex instanceof Error ? ex.message : 'Falha no health'))
+                      .finally(() => setBusy(false))
+                  }}
+                >
+                  Testar conexão
+                </button>
+                <Link
+                  to={`/sites/${g.id}`}
+                  className="rounded-lg bg-sg-blue px-3 py-1.5 text-xs text-white"
+                >
+                  Abrir site
+                </Link>
+              </div>
+            </div>
+
+            {editingId === g.id ? (
+              <form
+                className="mt-4 grid gap-3 border-t border-sg-border/60 pt-4 sm:grid-cols-2"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  setBusy(true)
+                  setMessage(null)
+                  void updateGatewayConnection(g.id, {
+                    gatewayType: edit.gatewayType,
+                    apiBaseUrl: edit.apiBaseUrl,
+                    viewerBaseUrl: edit.viewerBaseUrl,
+                    publicHost: edit.publicHost,
+                    notes: edit.notes,
+                  })
+                    .then(async () => {
+                      setMessage('Conexão do site salva')
+                      setEditingId(null)
+                      await load()
+                    })
+                    .catch((ex) => setMessage(ex instanceof Error ? ex.message : 'Falha ao salvar'))
+                    .finally(() => setBusy(false))
+                }}
+              >
+                <SelectField
+                  label="Tipo"
+                  value={edit.gatewayType}
+                  onChange={(v) => setEdit((f) => ({ ...f, gatewayType: v }))}
+                  allowEmpty={false}
+                  options={[
+                    { value: 'MIKROTIK', label: 'MikroTik (VPN)' },
+                    { value: 'GENERIC', label: 'Genérico' },
+                  ]}
+                />
+                <TextField
+                  label="Host público / WG"
+                  value={edit.publicHost}
+                  onChange={(v) => setEdit((f) => ({ ...f, publicHost: v }))}
+                />
+                <TextField
+                  label="apiBaseUrl"
+                  value={edit.apiBaseUrl}
+                  onChange={(v) => setEdit((f) => ({ ...f, apiBaseUrl: v }))}
+                  placeholder="http://10.10.0.2:8080/api"
+                />
+                <TextField
+                  label="viewerBaseUrl"
+                  value={edit.viewerBaseUrl}
+                  onChange={(v) => setEdit((f) => ({ ...f, viewerBaseUrl: v }))}
+                  placeholder="http://10.10.0.2:8889"
+                />
+                <TextField
+                  label="Notas"
+                  value={edit.notes}
+                  onChange={(v) => setEdit((f) => ({ ...f, notes: v }))}
+                />
+                <div className="flex items-end gap-2">
+                  <button type="submit" disabled={busy} className="rounded-lg bg-sg-blue px-3 py-2 text-sm text-white disabled:opacity-50">
+                    Salvar conexão
+                  </button>
+                  <button
+                    type="button"
+                    className="rounded-lg border border-sg-border px-3 py-2 text-sm text-sg-muted"
+                    onClick={() => setEditingId(null)}
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              </form>
+            ) : null}
+          </div>
+        ))}
       </div>
     </div>
   )

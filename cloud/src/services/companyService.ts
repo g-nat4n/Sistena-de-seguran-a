@@ -13,8 +13,12 @@ import type {
   CustomerNotifyPayload,
   CustomerPayload,
   CustomerUserPayload,
+  GatewayConnectionPayload,
+  GatewayHealthResult,
   GatewayItem,
   GatewayPayload,
+  GatewayRemoteAlert,
+  GatewayRemoteCamera,
   InvoiceItem,
   MonitoringItem,
   PlanItem,
@@ -163,5 +167,25 @@ export async function createCustomerUser(payload: CustomerUserPayload) {
 
 export async function fetchGatewayLive(id: number) {
   const { data } = await api.get<GatewayItem>(`/company/gateways/${id}/live`)
+  return data
+}
+
+export async function updateGatewayConnection(id: number, payload: GatewayConnectionPayload) {
+  const { data } = await api.put<GatewayItem>(`/company/gateways/${id}/connection`, payload)
+  return data
+}
+
+export async function testGatewayHealth(id: number) {
+  const { data } = await api.post<GatewayHealthResult>(`/company/gateways/${id}/health`)
+  return data
+}
+
+export async function fetchRemoteCameras(id: number) {
+  const { data } = await api.get<GatewayRemoteCamera[]>(`/company/gateways/${id}/remote/cameras`)
+  return data
+}
+
+export async function fetchRemoteAlerts(id: number) {
+  const { data } = await api.get<GatewayRemoteAlert[]>(`/company/gateways/${id}/remote/alerts`)
   return data
 }

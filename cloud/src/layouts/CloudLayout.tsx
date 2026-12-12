@@ -38,7 +38,7 @@ export function CloudLayout() {
       { to: '/clientes', label: 'Clientes', icon: Users },
       { to: '/planos', label: 'Planos', icon: Building2 },
       { to: '/lojas', label: 'Lojas', icon: Store },
-      { to: '/gateways', label: 'Gateways', icon: Radio },
+      { to: '/gateways', label: 'Sites / Gateways', icon: Radio },
       { to: '/notificacoes', label: 'Telegram/WhatsApp', icon: MessageCircle },
       { to: '/acessos', label: 'Acessos cliente', icon: Users },
     ]

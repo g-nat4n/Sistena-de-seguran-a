@@ -8,6 +8,10 @@ public record GatewayRequest(
         @NotNull Long customerId,
         Long storeId,
         @NotBlank @Size(max = 120) String name,
+        @Size(max = 30) String gatewayType,
+        @Size(max = 500) String apiBaseUrl,
+        @Size(max = 500) String viewerBaseUrl,
+        @Size(max = 255) String publicHost,
         @Size(max = 500) String notes
 ) {
 }

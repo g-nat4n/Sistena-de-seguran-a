@@ -1,6 +1,7 @@
 package com.smartguard.entities;
 
 import com.smartguard.entities.enums.GatewayStatus;
+import com.smartguard.entities.enums.GatewayType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -49,6 +50,11 @@ public class Gateway {
     private String name;
 
     @Enumerated(EnumType.STRING)
+    @Column(name = "gateway_type", nullable = false, length = 30)
+    @Builder.Default
+    private GatewayType gatewayType = GatewayType.GENERIC;
+
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
     private GatewayStatus status;
 
@@ -60,6 +66,18 @@ public class Gateway {
 
     @Column(name = "hls_url", length = 500)
     private String hlsUrl;
+
+    /** URL da API do PC SmartGuard alcançável via VPN (ex.: http://10.10.0.2:8080/api). */
+    @Column(name = "api_base_url", length = 500)
+    private String apiBaseUrl;
+
+    /** URL do MediaMTX/viewer remoto (ex.: http://10.10.0.2:8889). */
+    @Column(name = "viewer_base_url", length = 500)
+    private String viewerBaseUrl;
+
+    /** Endpoint WireGuard / IP público de referência (não é RTSP). */
+    @Column(name = "public_host", length = 255)
+    private String publicHost;
 
     @Column(length = 500)
     private String notes;
@@ -77,6 +95,9 @@ public class Gateway {
         updatedAt = now;
         if (status == null) {
             status = GatewayStatus.PENDING;
+        }
+        if (gatewayType == null) {
+            gatewayType = GatewayType.GENERIC;
         }
     }
 

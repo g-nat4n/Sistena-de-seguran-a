@@ -574,6 +574,9 @@ public class CompanyOpsService {
 
     private GatewayResponse toGateway(Gateway gateway) {
         Store store = gateway.getStore();
+        String gatewayType = gateway.getGatewayType() == null
+                ? "GENERIC"
+                : gateway.getGatewayType().name();
         return new GatewayResponse(
                 gateway.getId(),
                 gateway.getCustomer().getId(),
@@ -582,11 +585,15 @@ public class CompanyOpsService {
                 store == null ? null : store.getName(),
                 gateway.getDeviceKey(),
                 gateway.getName(),
+                gatewayType,
                 gateway.getStatus().name(),
                 gateway.getLastSeenAt(),
                 gateway.getNotes(),
                 gateway.getSnapshotUrl(),
-                gateway.getHlsUrl()
+                gateway.getHlsUrl(),
+                gateway.getApiBaseUrl(),
+                gateway.getViewerBaseUrl(),
+                gateway.getPublicHost()
         );
     }
 

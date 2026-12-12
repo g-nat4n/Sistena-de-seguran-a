@@ -14,6 +14,10 @@ import com.smartguard.dto.company.CustomerNotifyResponse;
 import com.smartguard.dto.company.CustomerRequest;
 import com.smartguard.dto.company.CustomerResponse;
 import com.smartguard.dto.company.CustomerUserRequest;
+import com.smartguard.dto.company.GatewayConnectionRequest;
+import com.smartguard.dto.company.GatewayHealthResponse;
+import com.smartguard.dto.company.GatewayRemoteAlertItem;
+import com.smartguard.dto.company.GatewayRemoteCameraItem;
 import com.smartguard.dto.company.GatewayRequest;
 import com.smartguard.dto.company.GatewayResponse;
 import com.smartguard.dto.company.InvoiceResponse;
@@ -25,6 +29,7 @@ import com.smartguard.dto.company.SubscriptionResponse;
 import com.smartguard.entities.enums.SubscriptionStatus;
 import com.smartguard.services.CompanyOpsService;
 import com.smartguard.services.CompanyService;
+import com.smartguard.services.GatewayConnectionService;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.Map;
@@ -51,6 +56,7 @@ public class CompanyController {
 
     private final CompanyService companyService;
     private final CompanyOpsService companyOpsService;
+    private final GatewayConnectionService gatewayConnectionService;
 
     @GetMapping("/overview")
     @PreAuthorize("hasAnyRole('ADMIN', 'COMPANY_ADMIN', 'CUSTOMER_USER')")
@@ -234,5 +240,32 @@ public class CompanyController {
     @PreAuthorize("hasAnyRole('ADMIN', 'COMPANY_ADMIN', 'CUSTOMER_USER')")
     public GatewayResponse livePreview(@PathVariable Long id) {
         return companyOpsService.livePreview(id);
+    }
+
+    @PutMapping("/gateways/{id}/connection")
+    @PreAuthorize("hasAnyRole('ADMIN', 'COMPANY_ADMIN')")
+    public GatewayResponse updateGatewayConnection(
+            @PathVariable Long id,
+            @Valid @RequestBody GatewayConnectionRequest request
+    ) {
+        return gatewayConnectionService.updateConnection(id, request);
+    }
+
+    @PostMapping("/gateways/{id}/health")
+    @PreAuthorize("hasAnyRole('ADMIN', 'COMPANY_ADMIN', 'CUSTOMER_USER')")
+    public GatewayHealthResponse gatewayHealth(@PathVariable Long id) {
+        return gatewayConnectionService.checkHealth(id);
+    }
+
+    @GetMapping("/gateways/{id}/remote/cameras")
+    @PreAuthorize("hasAnyRole('ADMIN', 'COMPANY_ADMIN', 'CUSTOMER_USER')")
+    public List<GatewayRemoteCameraItem> remoteCameras(@PathVariable Long id) {
+        return gatewayConnectionService.remoteCameras(id);
+    }
+
+    @GetMapping("/gateways/{id}/remote/alerts")
+    @PreAuthorize("hasAnyRole('ADMIN', 'COMPANY_ADMIN', 'CUSTOMER_USER')")
+    public List<GatewayRemoteAlertItem> remoteAlerts(@PathVariable Long id) {
+        return gatewayConnectionService.remoteAlerts(id);
     }
 }

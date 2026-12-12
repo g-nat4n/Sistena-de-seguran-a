@@ -15,6 +15,7 @@ import { MonitoringPage } from './pages/MonitoringPage'
 import { NotifyPage } from './pages/NotifyPage'
 import { OverviewPage } from './pages/OverviewPage'
 import { PlansPage } from './pages/PlansPage'
+import { SiteAccessPage } from './pages/SiteAccessPage'
 import { StoresPage } from './pages/StoresPage'
 import type { ReactNode } from 'react'
 
@@ -61,6 +62,14 @@ export default function App() {
                 element={
                   <OperatorOnly>
                     <GatewaysPage />
+                  </OperatorOnly>
+                }
+              />
+              <Route
+                path="sites/:id"
+                element={
+                  <OperatorOnly>
+                    <SiteAccessPage />
                   </OperatorOnly>
                 }
               />

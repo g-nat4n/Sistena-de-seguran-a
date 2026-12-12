@@ -21,6 +21,8 @@ public interface AlertRepository extends JpaRepository<Alert, Long>, JpaSpecific
 
     List<Alert> findTop10ByOrderByOccurredAtDesc();
 
+    List<Alert> findAllByOrderByOccurredAtDesc(Pageable pageable);
+
     List<Alert> findByOccurredAtBetweenOrderByOccurredAtAsc(Instant start, Instant end);
 
     @Query("""

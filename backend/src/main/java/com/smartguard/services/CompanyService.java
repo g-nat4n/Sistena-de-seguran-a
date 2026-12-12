@@ -14,6 +14,7 @@ import com.smartguard.entities.Gateway;
 import com.smartguard.entities.Plan;
 import com.smartguard.entities.Store;
 import com.smartguard.entities.enums.GatewayStatus;
+import com.smartguard.entities.enums.GatewayType;
 import com.smartguard.exceptions.BusinessException;
 import com.smartguard.exceptions.ResourceNotFoundException;
 import com.smartguard.repositories.CameraRepository;
@@ -196,10 +197,25 @@ public class CompanyService {
                 .store(store)
                 .deviceKey(UUID.randomUUID().toString().replace("-", ""))
                 .name(request.name().trim())
+                .gatewayType(parseGatewayType(request.gatewayType()))
                 .status(GatewayStatus.PENDING)
+                .apiBaseUrl(blankToNull(request.apiBaseUrl()))
+                .viewerBaseUrl(blankToNull(request.viewerBaseUrl()))
+                .publicHost(blankToNull(request.publicHost()))
                 .notes(blankToNull(request.notes()))
                 .build();
         return toGateway(gatewayRepository.save(gateway));
+    }
+
+    private static GatewayType parseGatewayType(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return GatewayType.GENERIC;
+        }
+        try {
+            return GatewayType.valueOf(raw.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException ex) {
+            throw new BusinessException("Tipo de gateway inválido: " + raw);
+        }
     }
 
     private Plan resolvePlan(Long planId) {
@@ -260,6 +276,7 @@ public class CompanyService {
     private GatewayResponse toGateway(Gateway gateway) {
         Customer customer = gateway.getCustomer();
         Store store = gateway.getStore();
+        GatewayType type = gateway.getGatewayType() == null ? GatewayType.GENERIC : gateway.getGatewayType();
         return new GatewayResponse(
                 gateway.getId(),
                 customer.getId(),
@@ -268,11 +285,15 @@ public class CompanyService {
                 store == null ? null : store.getName(),
                 gateway.getDeviceKey(),
                 gateway.getName(),
+                type.name(),
                 gateway.getStatus().name(),
                 gateway.getLastSeenAt(),
                 gateway.getNotes(),
                 gateway.getSnapshotUrl(),
-                gateway.getHlsUrl()
+                gateway.getHlsUrl(),
+                gateway.getApiBaseUrl(),
+                gateway.getViewerBaseUrl(),
+                gateway.getPublicHost()
         );
     }
 

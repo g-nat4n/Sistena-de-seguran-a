@@ -54,11 +54,56 @@ export interface GatewayItem {
   storeName?: string | null
   deviceKey: string
   name: string
+  gatewayType?: string | null
   status: string
   lastSeenAt?: string | null
   notes?: string | null
   snapshotUrl?: string | null
   hlsUrl?: string | null
+  apiBaseUrl?: string | null
+  viewerBaseUrl?: string | null
+  publicHost?: string | null
+}
+
+export interface GatewayConnectionPayload {
+  gatewayType?: string
+  apiBaseUrl?: string
+  viewerBaseUrl?: string
+  publicHost?: string
+  notes?: string
+}
+
+export interface GatewayHealthResult {
+  gatewayId: number
+  online: boolean
+  status: string
+  checkedAt: string
+  message: string
+  httpStatus?: number | null
+  latencyMs?: number | null
+}
+
+export interface GatewayRemoteCamera {
+  id: number
+  name: string
+  identifier: string
+  status?: string | null
+  streamState?: string | null
+  lastSeenAt?: string | null
+  online: boolean
+  viewerUrl?: string | null
+  whepUrl?: string | null
+}
+
+export interface GatewayRemoteAlert {
+  id: number
+  type?: string | null
+  priority?: string | null
+  status?: string | null
+  description?: string | null
+  occurredAt?: string | null
+  cameraId?: number | null
+  cameraName?: string | null
 }
 
 export interface CompanyCameraItem {
@@ -196,6 +241,10 @@ export interface GatewayPayload {
   customerId: number
   storeId?: number | null
   name: string
+  gatewayType?: string
+  apiBaseUrl?: string
+  viewerBaseUrl?: string
+  publicHost?: string
   notes?: string
 }
 

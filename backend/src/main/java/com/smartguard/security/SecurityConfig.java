@@ -61,6 +61,7 @@ public class SecurityConfig {
                             ).permitAll()
                             .requestMatchers("/api/internal/**").permitAll()
                             .requestMatchers(HttpMethod.POST, "/api/gateway/heartbeat").permitAll()
+                            .requestMatchers(HttpMethod.GET, "/api/gateway/site-overview").permitAll()
                             .requestMatchers(HttpMethod.POST, "/api/billing/webhook").permitAll()
                             .requestMatchers(HttpMethod.GET, "/api/evidence/files/**").permitAll()
                             .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
