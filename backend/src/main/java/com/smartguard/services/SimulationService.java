@@ -36,6 +36,7 @@ public class SimulationService {
     private final AlertService alertService;
     private final AlertLabelMapper alertLabelMapper;
     private final AlertNotifyService alertNotifyService;
+    private final CloudGatewayAlertSyncService cloudGatewayAlertSyncService;
 
     @Transactional
     public AlertResponse simulate(SimulateEventRequest request) {
@@ -147,6 +148,9 @@ public class SimulationService {
 
         // Notifica Telegram/e-mail para prioridades configuradas (HIGH/CRITICAL por padrão)
         alertNotifyService.notifyNewAlert(saved, camera);
+
+        // Se Gateway→Nuvem ativo, envia cópia do alerta (+ evidência) para o painel cloud
+        cloudGatewayAlertSyncService.pushAlertAsync(saved, camera);
 
         return alertService.getById(saved.getId());
     }

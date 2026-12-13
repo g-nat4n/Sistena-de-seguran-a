@@ -870,6 +870,9 @@ async function ensureLocalStack() {
       REMOTE_VIEWER_BASE_URL: remoteViewerBaseUrl,
       REMOTE_PATH_PREFIX: config.instanceId,
       SMARTGUARD_GATEWAY_DEVICE_KEY: (config.gatewayDeviceKey || '').trim(),
+      CLOUD_GATEWAY_ENABLED: config.cloudGatewayEnabled ? 'true' : 'false',
+      CLOUD_API_BASE_URL: (config.cloudApiBaseUrl || '').trim(),
+      CLOUD_GATEWAY_HEARTBEAT_MS: '30000',
       CORS_ORIGINS: config.lanEnabled
         ? '*'
         : 'http://localhost:5173,http://127.0.0.1:5173,null,app://smartguard',

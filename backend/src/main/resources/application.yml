@@ -26,7 +26,7 @@ server:
 smartguard:
   data-dir: ${SMARTGUARD_DATA_DIR:}
   cors:
-    allowed-origins: ${CORS_ORIGINS:http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174,http://localhost:3080,http://127.0.0.1:3080,http://localhost:3000,app://smartguard}
+    allowed-origins: ${CORS_ORIGINS:http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174,http://localhost:5175,http://127.0.0.1:5175,http://localhost:3080,http://127.0.0.1:3080,http://localhost:3000,app://smartguard}
   security:
     permit-all: ${SECURITY_PERMIT_ALL:false}
     login-max-attempts: ${LOGIN_MAX_ATTEMPTS:5}
@@ -41,11 +41,18 @@ smartguard:
     service-token: ${VISION_SERVICE_TOKEN:smartguard-vision-dev-token}
   evidence:
     dir: ${EVIDENCE_DIR:}
+  alerts:
+    retention-days: ${ALERT_RETENTION_DAYS:7}
+    retention-cron: ${ALERT_RETENTION_CRON:0 15 3 * * *}
   network:
     mode: ${SMARTGUARD_NETWORK_MODE:standalone}
     lan-allow-cidrs: ${LAN_ALLOW_CIDRS:10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10,127.0.0.1/32}
   gateway:
     device-key: ${SMARTGUARD_GATEWAY_DEVICE_KEY:}
+  cloud-gateway:
+    enabled: ${CLOUD_GATEWAY_ENABLED:false}
+    api-base-url: ${CLOUD_API_BASE_URL:}
+    heartbeat-interval-ms: ${CLOUD_GATEWAY_HEARTBEAT_MS:30000}
   remote:
     enabled: ${REMOTE_GATEWAY_ENABLED:false}
     viewer-base-url: ${REMOTE_VIEWER_BASE_URL:}
@@ -56,6 +63,8 @@ smartguard:
     credentials-json: ${FCM_CREDENTIALS_JSON:}
   backup:
     dir: ${BACKUP_DIR:}
+  billing:
+    webhook-secret: ${BILLING_WEBHOOK_SECRET:}
 
 logging:
   level:

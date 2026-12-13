@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { DeviceCameraPanel } from '../components/cameras/DeviceCameraPanel'
+import { api } from '../services/api'
 
 type Cfg = {
   mode: string
@@ -10,9 +11,25 @@ type Cfg = {
   remoteGatewayEnabled: boolean
   remoteViewerBaseUrl: string
   gatewayDeviceKey: string
+  cloudGatewayEnabled: boolean
+  cloudApiBaseUrl: string
   dataDir?: string
   instanceId?: string
   installRoot?: string
+}
+
+type CloudGwStatus = {
+  enabled?: boolean
+  configured?: boolean
+  apiBaseUrl?: string | null
+  deviceKeySet?: boolean
+  lastAttemptAt?: string | null
+  lastSuccessAt?: string | null
+  lastError?: string | null
+  lastHttpStatus?: number | null
+  online?: boolean
+  ok?: boolean
+  message?: string
 }
 
 type DesktopApi = {
@@ -52,6 +69,8 @@ export function DesktopSetupPage() {
     remoteGatewayEnabled: true,
     remoteViewerBaseUrl: '',
     gatewayDeviceKey: '',
+    cloudGatewayEnabled: false,
+    cloudApiBaseUrl: '',
   })
   const [lanInfo, setLanInfo] = useState<{
     ips: string[]
@@ -67,10 +86,20 @@ export function DesktopSetupPage() {
   const [vpnIp, setVpnIp] = useState('')
   const [saved, setSaved] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [cloudGw, setCloudGw] = useState<CloudGwStatus | null>(null)
   const desktop = (window as unknown as { smartguardDesktop?: DesktopApi }).smartguardDesktop
 
   const cloudApiUrl = vpnIp ? `http://${vpnIp}:${cfg.apiPort || 8080}/api` : lanInfo?.cloudApiUrl || ''
   const cloudViewerUrl = vpnIp ? `http://${vpnIp}:8889` : lanInfo?.cloudViewerUrl || ''
+
+  const refreshCloudGw = async () => {
+    try {
+      const { data } = await api.get<CloudGwStatus>('/local/cloud-gateway/status')
+      setCloudGw(data)
+    } catch {
+      setCloudGw(null)
+    }
+  }
 
   useEffect(() => {
     desktop?.getConfig?.().then((c) =>
@@ -83,11 +112,14 @@ export function DesktopSetupPage() {
         remoteGatewayEnabled: Boolean(c.remoteGatewayEnabled ?? true),
         remoteViewerBaseUrl: String(c.remoteViewerBaseUrl || ''),
         gatewayDeviceKey: String(c.gatewayDeviceKey || ''),
+        cloudGatewayEnabled: Boolean(c.cloudGatewayEnabled ?? false),
+        cloudApiBaseUrl: String(c.cloudApiBaseUrl || ''),
         dataDir: c.dataDir,
         instanceId: c.instanceId,
         installRoot: c.installRoot,
       }),
     )
+    void refreshCloudGw()
     desktop?.getLanInfo?.()
       .then((info) => {
         setLanInfo(info)
@@ -191,11 +223,93 @@ export function DesktopSetupPage() {
         )}
       </div>
 
-      <div className="rounded-xl border border-sg-border bg-sg-card/70 p-4">
-        <p className="text-sm font-medium text-sg-text">Pacote para o painel cloud (outra rede)</p>
+      <div className="rounded-xl border border-sg-blue/40 bg-sg-blue/5 p-4">
+        <p className="text-sm font-medium text-sg-text">Gateway → Nuvem (recomendado)</p>
         <p className="mt-1 text-xs text-sg-muted">
-          Gere a chave neste PC, copie os 3 campos e cole em <strong>Gateways / sites</strong> no painel.
-          O IP precisa ser o da <strong>WireGuard/VPN</strong> (não o Wi‑Fi da loja).
+          Este PC envia heartbeat para a API SmartGuard na Hostinger. Sem WireGuard: a loja conecta de saída.
+          No painel, cadastre o site e cole a <strong>deviceKey</strong> gerada lá (ou a mesma chave nos dois lados).
+        </p>
+        <label className="mt-3 flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={cfg.cloudGatewayEnabled}
+            onChange={(e) => setCfg({ ...cfg, cloudGatewayEnabled: e.target.checked })}
+          />
+          Enviar heartbeat para a nuvem
+        </label>
+        <label className="mt-3 block text-sm">
+          URL da API na nuvem
+          <input
+            type="text"
+            className="mt-1 w-full rounded-lg border border-sg-border bg-sg-card px-3 py-2 font-mono text-xs"
+            value={cfg.cloudApiBaseUrl}
+            onChange={(e) => setCfg({ ...cfg, cloudApiBaseUrl: e.target.value })}
+            placeholder="https://api.seudominio.com/api ou http://IP:8080/api"
+            autoComplete="off"
+          />
+        </label>
+        <label className="mt-3 block text-sm">
+          deviceKey (mesmo valor do painel SmartGuard Cloud)
+          <input
+            type="text"
+            className="mt-1 w-full rounded-lg border border-sg-border bg-sg-card px-3 py-2 font-mono text-xs"
+            value={cfg.gatewayDeviceKey}
+            onChange={(e) => setCfg({ ...cfg, gatewayDeviceKey: e.target.value })}
+            placeholder="cole a deviceKey do gateway no painel"
+            autoComplete="off"
+          />
+        </label>
+        <div className="mt-3 rounded-lg border border-sg-border bg-black/20 p-3 text-xs text-sg-muted">
+          <p>
+            Status:{' '}
+            <span className={cloudGw?.online ? 'text-sg-green' : 'text-sg-amber'}>
+              {cloudGw?.online ? 'ONLINE (heartbeat recente)' : cloudGw?.configured ? 'aguardando / offline' : 'não configurado'}
+            </span>
+          </p>
+          {cloudGw?.lastSuccessAt ? (
+            <p className="mt-1">Último OK: {new Date(cloudGw.lastSuccessAt).toLocaleString()}</p>
+          ) : null}
+          {cloudGw?.lastError ? <p className="mt-1 text-sg-amber">Erro: {cloudGw.lastError}</p> : null}
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button
+            type="button"
+            className="rounded-lg border border-sg-border px-3 py-2 text-xs text-sg-text"
+            onClick={() => void refreshCloudGw().then(() => setSaved('Status do heartbeat atualizado'))}
+          >
+            Atualizar status
+          </button>
+          <button
+            type="button"
+            className="rounded-lg bg-sg-blue px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
+            disabled={!cfg.cloudApiBaseUrl || !cfg.gatewayDeviceKey}
+            onClick={async () => {
+              setSaved('Enviando heartbeat…')
+              try {
+                const { data } = await api.post<CloudGwStatus>('/local/cloud-gateway/heartbeat')
+                setCloudGw(data)
+                setSaved(data.ok ? 'Heartbeat OK — gateway deve aparecer ONLINE no painel' : data.message || 'Falha')
+              } catch (err) {
+                setSaved(
+                  err instanceof Error
+                    ? err.message
+                    : 'Falha. Salve a config, reinicie o app e tente de novo.',
+                )
+              }
+            }}
+          >
+            Testar heartbeat agora
+          </button>
+        </div>
+        <p className="mt-2 text-[11px] text-sg-muted">
+          Após salvar URL/key/flag, reinicie o app para a API local aplicar o job a cada 30s.
+        </p>
+      </div>
+
+      <div className="rounded-xl border border-sg-border bg-sg-card/70 p-4">
+        <p className="text-sm font-medium text-sg-text">Pacote legado (VPN / WireGuard)</p>
+        <p className="mt-1 text-xs text-sg-muted">
+          Opcional se a nuvem precisar alcançar o PC. Preferência do produto: bloco Gateway → Nuvem acima.
         </p>
         {!lanInfo?.hasVpnIp ? (
           <p className="mt-3 rounded-lg border border-sg-amber/40 bg-sg-amber/10 px-3 py-2 text-xs text-sg-amber">
@@ -337,10 +451,12 @@ export function DesktopSetupPage() {
               remoteGatewayEnabled: cfg.remoteGatewayEnabled,
               remoteViewerBaseUrl: cfg.remoteViewerBaseUrl,
               gatewayDeviceKey: cfg.gatewayDeviceKey,
+              cloudGatewayEnabled: cfg.cloudGatewayEnabled,
+              cloudApiBaseUrl: cfg.cloudApiBaseUrl,
             })
             const info = await desktop.getLanInfo?.()
             if (info) setLanInfo(info)
-            setSaved('Salvo. Reinicie o app se mudou API, LAN ou deviceKey do gateway.')
+            setSaved('Salvo. Reinicie o app se mudou API, LAN, nuvem ou deviceKey.')
           }}
         >
           Salvar
