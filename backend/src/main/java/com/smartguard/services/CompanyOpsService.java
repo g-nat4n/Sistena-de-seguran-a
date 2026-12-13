@@ -39,6 +39,7 @@ import com.smartguard.entities.enums.SubscriptionStatus;
 import com.smartguard.exceptions.BusinessException;
 import com.smartguard.exceptions.ResourceNotFoundException;
 import com.smartguard.repositories.AlertEvidenceRepository;
+import com.smartguard.repositories.AlertFeedbackRepository;
 import com.smartguard.repositories.AlertRepository;
 import com.smartguard.repositories.AlertSpecifications;
 import com.smartguard.repositories.BehaviorRuleRepository;
@@ -77,6 +78,7 @@ public class CompanyOpsService {
     private final GatewayRepository gatewayRepository;
     private final AlertRepository alertRepository;
     private final AlertEvidenceRepository alertEvidenceRepository;
+    private final AlertFeedbackRepository alertFeedbackRepository;
     private final BehaviorRuleRepository behaviorRuleRepository;
     private final SubscriptionRepository subscriptionRepository;
     private final InvoiceRepository invoiceRepository;
@@ -87,6 +89,7 @@ public class CompanyOpsService {
     private final AlertLabelMapper alertLabelMapper;
     private final BillingService billingService;
     private final AlertService alertService;
+    private final EvidenceStorageService evidenceStorageService;
 
     @Transactional(readOnly = true)
     public List<CompanyCameraResponse> listCameras(Long customerId) {
@@ -255,12 +258,17 @@ public class CompanyOpsService {
         if (camera.getStore() != null) {
             requireAccessibleStore(camera.getStore().getId());
         }
+        // Feedback referencia camera_id sem ON DELETE — limpar antes
+        alertFeedbackRepository.findByCameraId(cameraId).forEach(alertFeedbackRepository::delete);
         // Remove alertas (e evidências em disco) antes — FK camera_id sem CASCADE
         List<Alert> linked = alertRepository.findAll(
                 AlertSpecifications.withFilters(null, null, null, cameraId, null, null, null)
         );
         for (Alert alert : linked) {
             alertService.delete(alert.getId());
+        }
+        if (camera.getSnapshotUrl() != null) {
+            evidenceStorageService.deleteIfPresent(camera.getSnapshotUrl());
         }
         cameraRepository.delete(camera);
     }

@@ -6,4 +6,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface AlertFeedbackRepository extends JpaRepository<AlertFeedback, Long> {
     List<AlertFeedback> findByAlertIdOrderByCreatedAtDesc(Long alertId);
+
+    List<AlertFeedback> findByCameraId(Long cameraId);
 }

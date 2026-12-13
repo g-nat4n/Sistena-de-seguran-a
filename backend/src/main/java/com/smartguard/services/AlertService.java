@@ -34,6 +34,7 @@ public class AlertService {
     private final OccurrenceHistoryRepository occurrenceHistoryRepository;
     private final AlertFeedbackRepository alertFeedbackRepository;
     private final AlertLabelMapper alertLabelMapper;
+    private final EvidenceStorageService evidenceStorageService;
 
     @Transactional(readOnly = true)
     public List<AlertResponse> search(
@@ -63,9 +64,36 @@ public class AlertService {
 
     @Transactional
     public void delete(Long id) {
-        Alert alert = alertRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Alerta não encontrado: " + id));
-        alertRepository.delete(alert);
+        if (!alertRepository.existsById(id)) {
+            throw new ResourceNotFoundException("Alerta não encontrado: " + id);
+        }
+        List<AlertEvidence> evidences = alertEvidenceRepository.findByAlertId(id);
+        for (AlertEvidence evidence : evidences) {
+            evidenceStorageService.deleteIfPresent(evidence.getMediaUrl());
+        }
+        // Remove evidências da sessão/JPA antes do alerta — evita TransientPropertyValueException
+        if (!evidences.isEmpty()) {
+            alertEvidenceRepository.deleteAllInBatch(evidences);
+        }
+        alertFeedbackRepository.findByAlertIdOrderByCreatedAtDesc(id).forEach(alertFeedbackRepository::delete);
+        alertRepository.deleteById(id);
+    }
+
+    /** Remove alertas com ocorrência anterior ao corte e apaga evidências em disco. */
+    @Transactional
+    public int deleteOlderThan(Instant cutoff) {
+        List<Alert> expired = alertRepository.findByOccurredAtBefore(cutoff);
+        for (Alert alert : expired) {
+            deleteEvidenceFiles(alert.getId());
+            alertRepository.delete(alert);
+        }
+        return expired.size();
+    }
+
+    private void deleteEvidenceFiles(Long alertId) {
+        for (AlertEvidence evidence : alertEvidenceRepository.findByAlertId(alertId)) {
+            evidenceStorageService.deleteIfPresent(evidence.getMediaUrl());
+        }
     }
 
     @Transactional
