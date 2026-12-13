@@ -28,7 +28,9 @@ export function SettingsPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [savingReg, setSavingReg] = useState(false)
-  const [savingDetectionId, setSavingDetectionId] = useState<number | null>(null)
+  const [savedRows, setSavedRows] = useState<StoreSettings['detectionConfigs']>([])
+  const [saving, setSaving] = useState(false)
+  const [feedback, setFeedback] = useState('')
 
   useEffect(() => {
     async function load() {
@@ -41,6 +43,7 @@ export function SettingsPage() {
       try {
         const [store, userList] = await Promise.all([fetchStoreSettings(), fetchUsers()])
         setSettings(store)
+        setSavedRows(store.detectionConfigs)
         setUsers(userList)
         if (isAdmin) {
           setRegistrationOpenState(await fetchRegistrationOpen())
@@ -68,6 +71,36 @@ export function SettingsPage() {
 
   if (loading) return <LoadingState />
   if (error || !settings) return <ErrorState message={error ?? 'Configurações indisponíveis'} />
+
+  const rows = settings.detectionConfigs
+  const active = rows.filter(row => row.enabled).length
+  const changes = rows.filter(row => {
+    const saved = savedRows.find(item => item.id === row.id)
+    return saved?.enabled !== row.enabled || saved.defaultPriority !== row.defaultPriority ||
+      saved.monitoringArea !== row.monitoringArea
+  })
+
+  async function saveRows(targets: typeof rows) {
+    setSaving(true)
+    setFeedback('')
+    const updated = new Map<number, (typeof rows)[number]>()
+    const failed: string[] = []
+    for (const cfg of targets) {
+      const { defaultPriority, enabled, monitoringArea, notes, paramsJson } = cfg
+      try {
+        updated.set(cfg.id, await updateDetectionConfig(cfg.id, {
+          defaultPriority, enabled, monitoringArea, notes, paramsJson,
+        }))
+      } catch {
+        failed.push(cfg.alertTypeLabel)
+      }
+    }
+    const merge = (row: (typeof rows)[number]) => updated.get(row.id) ?? row
+    setSavedRows(prev => prev.map(merge))
+    setSettings(prev => prev && { ...prev, detectionConfigs: prev.detectionConfigs.map(merge) })
+    setFeedback(failed.length ? `Falha ao salvar ${failed.join(', ')}. Tente novamente.` : 'Alterações salvas.')
+    setSaving(false)
+  }
 
   return (
     <div>
@@ -143,15 +176,48 @@ export function SettingsPage() {
           Ative/desative tipos e ajuste prioridade. O Vision respeita isso em ~20s. Sem biometria e sem declaração
           automática de crime.
         </p>
-        <div className="mt-3 overflow-x-auto">
+        <fieldset disabled={saving} className="mt-3 min-w-0 overflow-x-auto" onChange={() => setFeedback('')}>
+          <div className="mb-2 flex flex-wrap items-center gap-3 text-sm">
+            <span className="text-sg-muted">{active} de {rows.length} ativos</span>
+            <button type="button" disabled={!active} className="text-sg-blue disabled:opacity-50"
+              onClick={() => {
+                setFeedback('')
+                setSettings({ ...settings, detectionConfigs: rows.map(row => ({ ...row, enabled: false })) })
+              }}>
+              Desativar todos
+            </button>
+            <span role="status">{feedback || (changes.length ? `Alterações pendentes (${changes.length})` : '')}</span>
+          </div>
           <table className="min-w-full text-left text-sm">
             <thead className="border-b border-sg-border text-xs uppercase text-sg-muted">
               <tr>
                 <th className="px-3 py-2">Tipo</th>
                 <th className="px-3 py-2">Prioridade</th>
                 <th className="px-3 py-2">Área</th>
-                <th className="px-3 py-2">Ativo</th>
-                <th className="px-3 py-2" />
+                <th className="px-3 py-2">
+                  <label className="flex cursor-pointer items-center gap-2">
+                    <input type="checkbox" aria-label="Selecionar todos os comportamentos"
+                      ref={el => { if (el) el.indeterminate = active > 0 && active < rows.length }}
+                      checked={active > 0 && active === rows.length} disabled={!rows.length}
+                      onChange={event => {
+                        const enabled = event.target.checked
+                        setSettings({ ...settings, detectionConfigs: rows.map(row => ({ ...row, enabled })) })
+                      }}
+                    />
+                    Ativo
+                  </label>
+                </th>
+                <th className="px-3 py-2">
+                  <button type="button" disabled={!changes.length}
+                    className="whitespace-nowrap rounded-lg bg-sg-blue px-3 py-2 text-xs text-white disabled:opacity-50"
+                    onClick={() => {
+                      if (window.confirm(`Salvar alterações em ${changes.length} comportamentos? Total ativo após salvar: ${active} de ${rows.length}.`)) {
+                        void saveRows(changes)
+                      }
+                    }}>
+                    {saving ? 'Salvando…' : 'Salvar todos'}
+                  </button>
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -207,6 +273,7 @@ export function SettingsPage() {
                   <td className="px-3 py-3">
                     <input
                       type="checkbox"
+                      aria-label={cfg.alertTypeLabel}
                       checked={cfg.enabled}
                       onChange={(e) =>
                         setSettings((prev) =>
@@ -225,45 +292,18 @@ export function SettingsPage() {
                   <td className="px-3 py-3">
                     <button
                       type="button"
-                      disabled={savingDetectionId === cfg.id}
-                      onClick={() => {
-                        void (async () => {
-                          setSavingDetectionId(cfg.id)
-                          try {
-                            const saved = await updateDetectionConfig(cfg.id, {
-                              defaultPriority: cfg.defaultPriority,
-                              enabled: cfg.enabled,
-                              monitoringArea: cfg.monitoringArea,
-                              notes: cfg.notes,
-                              paramsJson: cfg.paramsJson,
-                            })
-                            setSettings((prev) =>
-                              prev
-                                ? {
-                                    ...prev,
-                                    detectionConfigs: prev.detectionConfigs.map((item) =>
-                                      item.id === cfg.id ? saved : item,
-                                    ),
-                                  }
-                                : prev,
-                            )
-                          } catch (err) {
-                            setError(err instanceof Error ? err.message : 'Falha ao salvar detecção')
-                          } finally {
-                            setSavingDetectionId(null)
-                          }
-                        })()
-                      }}
+                      disabled={!changes.includes(cfg)}
+                      onClick={() => void saveRows([cfg])}
                       className="rounded-lg border border-sg-border px-2 py-1 text-xs text-sg-muted hover:text-sg-text disabled:opacity-60"
                     >
-                      {savingDetectionId === cfg.id ? '…' : 'Salvar'}
+                      Salvar
                     </button>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </div>
+        </fieldset>
         <p className="mt-2 text-[11px] text-sg-muted">
           Prioridade padrão da tabela: {priorityLabel('MEDIUM')} — ajuste por tipo conforme a loja.
         </p>
