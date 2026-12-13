@@ -1,17 +1,27 @@
 package com.smartguard.controllers;
 
+import com.smartguard.dto.company.CompanyAlertResponse;
+import com.smartguard.dto.company.CompanyCameraResponse;
+import com.smartguard.dto.company.GatewayAlertIngestRequest;
+import com.smartguard.dto.company.GatewayCameraSnapshotRequest;
 import com.smartguard.dto.company.GatewayHeartbeatRequest;
 import com.smartguard.dto.company.GatewayResponse;
+import com.smartguard.security.GatewayDeviceRateLimiter;
 import com.smartguard.services.CompanyOpsService;
+import com.smartguard.services.GatewayAlertIngestService;
+import com.smartguard.services.GatewayCameraSnapshotIngestService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Endpoint de dispositivo (edge): heartbeat do gateway com deviceKey.
+ * Endpoints de dispositivo (edge): heartbeat e ingestão de alertas com deviceKey.
  */
 @RestController
 @RequestMapping("/api/gateway")
@@ -19,9 +29,43 @@ import org.springframework.web.bind.annotation.RestController;
 public class GatewayDeviceController {
 
     private final CompanyOpsService companyOpsService;
+    private final GatewayAlertIngestService gatewayAlertIngestService;
+    private final GatewayCameraSnapshotIngestService gatewayCameraSnapshotIngestService;
+    private final GatewayDeviceRateLimiter gatewayDeviceRateLimiter;
 
     @PostMapping("/heartbeat")
-    public GatewayResponse heartbeat(@Valid @RequestBody GatewayHeartbeatRequest request) {
+    public GatewayResponse heartbeat(
+            @Valid @RequestBody GatewayHeartbeatRequest request,
+            HttpServletRequest http
+    ) {
+        gatewayDeviceRateLimiter.check(request.deviceKey() + "|" + clientIp(http));
         return companyOpsService.heartbeat(request);
+    }
+
+    @PostMapping("/alerts")
+    @ResponseStatus(HttpStatus.CREATED)
+    public CompanyAlertResponse ingestAlert(
+            @Valid @RequestBody GatewayAlertIngestRequest request,
+            HttpServletRequest http
+    ) {
+        gatewayDeviceRateLimiter.check(request.deviceKey() + "|alerts|" + clientIp(http));
+        return gatewayAlertIngestService.ingest(request);
+    }
+
+    @PostMapping("/cameras/snapshot")
+    public CompanyCameraResponse ingestCameraSnapshot(
+            @Valid @RequestBody GatewayCameraSnapshotRequest request,
+            HttpServletRequest http
+    ) {
+        gatewayDeviceRateLimiter.check(request.deviceKey() + "|snap|" + clientIp(http));
+        return gatewayCameraSnapshotIngestService.ingest(request);
+    }
+
+    private static String clientIp(HttpServletRequest http) {
+        String forwarded = http.getHeader("X-Forwarded-For");
+        if (forwarded != null && !forwarded.isBlank()) {
+            return forwarded.split(",")[0].trim();
+        }
+        return http.getRemoteAddr() == null ? "" : http.getRemoteAddr();
     }
 }

@@ -59,6 +59,10 @@ public class Camera {
     @Column(length = 500)
     private String demoMediaUrl;
 
+    /** Preview JPEG hospedado na nuvem (enviado pelo PC da loja via Gateway→Nuvem). */
+    @Column(name = "snapshot_url", length = 500)
+    private String snapshotUrl;
+
     /**
      * URL montada sem credenciais (ex.: rtsp://host:554/cam/realmonitor?channel=1&subtype=0).
      * Credenciais ficam em campos separados e criptografados.

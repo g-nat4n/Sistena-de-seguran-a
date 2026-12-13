@@ -1,6 +1,7 @@
 package com.smartguard.services;
 
 import com.smartguard.dto.auth.UserResponse;
+import com.smartguard.dto.alert.UpdateAlertStatusRequest;
 import com.smartguard.dto.company.CompanyAlertResponse;
 import com.smartguard.dto.company.CompanyBehaviorRuleRequest;
 import com.smartguard.dto.company.CompanyBehaviorRuleResponse;
@@ -16,6 +17,7 @@ import com.smartguard.dto.company.MonitoringItemResponse;
 import com.smartguard.dto.company.SubscriptionRequest;
 import com.smartguard.dto.company.SubscriptionResponse;
 import com.smartguard.entities.Alert;
+import com.smartguard.entities.AlertEvidence;
 import com.smartguard.entities.BehaviorRule;
 import com.smartguard.entities.Camera;
 import com.smartguard.entities.Customer;
@@ -26,6 +28,9 @@ import com.smartguard.entities.Role;
 import com.smartguard.entities.Store;
 import com.smartguard.entities.Subscription;
 import com.smartguard.entities.User;
+import com.smartguard.entities.enums.AlertPriority;
+import com.smartguard.entities.enums.AlertStatus;
+import com.smartguard.entities.enums.AlertType;
 import com.smartguard.entities.enums.CameraStatus;
 import com.smartguard.entities.enums.GatewayStatus;
 import com.smartguard.entities.enums.InvoiceStatus;
@@ -33,7 +38,9 @@ import com.smartguard.entities.enums.StreamState;
 import com.smartguard.entities.enums.SubscriptionStatus;
 import com.smartguard.exceptions.BusinessException;
 import com.smartguard.exceptions.ResourceNotFoundException;
+import com.smartguard.repositories.AlertEvidenceRepository;
 import com.smartguard.repositories.AlertRepository;
+import com.smartguard.repositories.AlertSpecifications;
 import com.smartguard.repositories.BehaviorRuleRepository;
 import com.smartguard.repositories.CameraRepository;
 import com.smartguard.repositories.CustomerRepository;
@@ -53,6 +60,7 @@ import java.util.Locale;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -68,6 +76,7 @@ public class CompanyOpsService {
     private final CameraRepository cameraRepository;
     private final GatewayRepository gatewayRepository;
     private final AlertRepository alertRepository;
+    private final AlertEvidenceRepository alertEvidenceRepository;
     private final BehaviorRuleRepository behaviorRuleRepository;
     private final SubscriptionRepository subscriptionRepository;
     private final InvoiceRepository invoiceRepository;
@@ -77,6 +86,7 @@ public class CompanyOpsService {
     private final PasswordEncoder passwordEncoder;
     private final AlertLabelMapper alertLabelMapper;
     private final BillingService billingService;
+    private final AlertService alertService;
 
     @Transactional(readOnly = true)
     public List<CompanyCameraResponse> listCameras(Long customerId) {
@@ -87,6 +97,16 @@ public class CompanyOpsService {
         return cameraRepository.findByStoreIdInOrderByNameAsc(storeIds).stream()
                 .map(this::toCamera)
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public CompanyCameraResponse getCamera(Long cameraId) {
+        Camera camera = cameraRepository.findById(cameraId)
+                .orElseThrow(() -> new ResourceNotFoundException("Câmera não encontrada"));
+        if (camera.getStore() != null) {
+            requireAccessibleStore(camera.getStore().getId());
+        }
+        return toCamera(camera);
     }
 
     @Transactional
@@ -140,7 +160,7 @@ public class CompanyOpsService {
                     g.getCustomer().getName(),
                     store == null ? null : store.getId(),
                     store == null ? null : store.getName(),
-                    g.getStatus().name(),
+                    GatewayPresence.effectiveStatus(g),
                     g.getLastSeenAt(),
                     g.getSnapshotUrl()
             ));
@@ -150,14 +170,109 @@ public class CompanyOpsService {
 
     @Transactional(readOnly = true)
     public List<CompanyAlertResponse> listAlerts(Long customerId, int limit) {
+        return searchAlerts(customerId, null, null, null, null, null, null, null, limit);
+    }
+
+    @Transactional(readOnly = true)
+    public List<CompanyAlertResponse> searchAlerts(
+            Long customerId,
+            AlertType type,
+            AlertPriority priority,
+            AlertStatus status,
+            Long cameraId,
+            Instant from,
+            Instant to,
+            String search,
+            int limit
+    ) {
         List<Long> storeIds = resolveStoreIds(customerId);
         if (storeIds.isEmpty()) {
             return List.of();
         }
-        int size = Math.min(Math.max(limit, 1), 200);
-        return alertRepository.findByCameraStoreIdIn(storeIds, PageRequest.of(0, size)).stream()
+        Set<Long> allowed = new HashSet<>(storeIds);
+        int size = Math.min(Math.max(limit, 1), 500);
+        String normalizedSearch = search == null || search.isBlank() ? null : search.trim();
+        return alertRepository.findAll(
+                        AlertSpecifications.withFilters(type, priority, status, cameraId, from, to, normalizedSearch),
+                        Sort.by(Sort.Direction.DESC, "occurredAt")
+                ).stream()
+                .filter(a -> a.getCamera() != null
+                        && a.getCamera().getStore() != null
+                        && allowed.contains(a.getCamera().getStore().getId()))
+                .limit(size)
                 .map(this::toAlert)
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public CompanyAlertResponse getAlert(Long alertId) {
+        return toAlert(requireAccessibleAlert(alertId));
+    }
+
+    @Transactional
+    public CompanyAlertResponse updateAlertStatus(Long alertId, UpdateAlertStatusRequest request) {
+        requireAccessibleAlert(alertId);
+        alertService.updateStatus(alertId, request);
+        return getAlert(alertId);
+    }
+
+    @Transactional
+    public void deleteAlert(Long alertId) {
+        requireAccessibleAlert(alertId);
+        alertService.delete(alertId);
+    }
+
+    @Transactional
+    public CompanyCameraResponse updateCamera(Long cameraId, CompanyCameraRequest request) {
+        Camera camera = cameraRepository.findById(cameraId)
+                .orElseThrow(() -> new ResourceNotFoundException("Câmera não encontrada"));
+        if (camera.getStore() != null) {
+            requireAccessibleStore(camera.getStore().getId());
+        }
+        Store store = requireAccessibleStore(request.storeId());
+        if (!request.identifier().trim().equalsIgnoreCase(camera.getIdentifier())) {
+            cameraRepository.findByIdentifier(request.identifier().trim()).ifPresent(existing -> {
+                if (!existing.getId().equals(cameraId)) {
+                    throw new BusinessException("Já existe câmera com identificação: " + request.identifier());
+                }
+            });
+        }
+        camera.setStore(store);
+        camera.setName(request.name().trim());
+        camera.setIdentifier(request.identifier().trim());
+        camera.setLocation(request.location().trim());
+        camera.setType(request.type());
+        camera.setDescription(blankToNull(request.description()));
+        camera.setStatus(request.status());
+        camera.setDemoMediaUrl(blankToNull(request.demoMediaUrl()));
+        return toCamera(cameraRepository.save(camera));
+    }
+
+    @Transactional
+    public void deleteCamera(Long cameraId) {
+        Camera camera = cameraRepository.findById(cameraId)
+                .orElseThrow(() -> new ResourceNotFoundException("Câmera não encontrada"));
+        if (camera.getStore() != null) {
+            requireAccessibleStore(camera.getStore().getId());
+        }
+        // Remove alertas (e evidências em disco) antes — FK camera_id sem CASCADE
+        List<Alert> linked = alertRepository.findAll(
+                AlertSpecifications.withFilters(null, null, null, cameraId, null, null, null)
+        );
+        for (Alert alert : linked) {
+            alertService.delete(alert.getId());
+        }
+        cameraRepository.delete(camera);
+    }
+
+    private Alert requireAccessibleAlert(Long alertId) {
+        Alert alert = alertRepository.findDetailedById(alertId)
+                .orElseThrow(() -> new ResourceNotFoundException("Alerta não encontrado"));
+        if (alert.getCamera() == null || alert.getCamera().getStore() == null) {
+            throw new BusinessException("Alerta sem loja associada");
+        }
+        requireAccessibleStore(alert.getCamera().getStore().getId());
+        return alert;
     }
 
     @Transactional(readOnly = true)
@@ -483,7 +598,9 @@ public class CompanyOpsService {
                 camera.getStreamState() == null ? StreamState.IDLE.name() : camera.getStreamState().name(),
                 camera.getLastSeenAt(),
                 camera.getDemoMediaUrl(),
-                gateway == null ? null : gateway.getSnapshotUrl(),
+                camera.getSnapshotUrl() != null && !camera.getSnapshotUrl().isBlank()
+                        ? camera.getSnapshotUrl()
+                        : (gateway == null ? null : gateway.getSnapshotUrl()),
                 gateway == null ? null : gateway.getHlsUrl(),
                 online
         );
@@ -493,6 +610,10 @@ public class CompanyOpsService {
         Camera camera = alert.getCamera();
         Store store = camera.getStore();
         Customer customer = store == null ? null : store.getCustomer();
+        String evidenceUrl = alertEvidenceRepository.findByAlertId(alert.getId()).stream()
+                .map(AlertEvidence::getMediaUrl)
+                .findFirst()
+                .orElse(camera.getDemoMediaUrl());
         return new CompanyAlertResponse(
                 alert.getId(),
                 alert.getPublicId(),
@@ -507,7 +628,7 @@ public class CompanyOpsService {
                 store == null ? null : store.getId(),
                 store == null ? null : store.getName(),
                 customer == null ? null : customer.getId(),
-                camera.getDemoMediaUrl()
+                evidenceUrl
         );
     }
 
@@ -586,7 +707,7 @@ public class CompanyOpsService {
                 gateway.getDeviceKey(),
                 gateway.getName(),
                 gatewayType,
-                gateway.getStatus().name(),
+                GatewayPresence.effectiveStatus(gateway),
                 gateway.getLastSeenAt(),
                 gateway.getNotes(),
                 gateway.getSnapshotUrl(),
