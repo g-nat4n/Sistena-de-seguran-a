@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Request, status
@@ -11,12 +12,31 @@ from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from app.config import DETECTION_ENABLED, EVIDENCE_DIR, LOITERING_SECONDS
+from app.config import DETECTION_ENABLED, EVIDENCE_DIR, EVIDENCE_RETENTION_DAYS, LOITERING_SECONDS
 from app.detection.behavior_catalog import catalog_as_dicts, catalog_codes
+from app.detection.evidence_store import EvidenceStore
 from app.rtsp.stream_manager import stream_manager
 from app.security import require_service_token
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+logger = logging.getLogger("smartguard.vision")
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    try:
+        from app.detection.inference_runtime import configure_torch_threads, resolve_device, yolo_imgsz
+
+        configure_torch_threads()
+        logger.info("Inferência YOLO device=%s imgsz=%s", resolve_device(), yolo_imgsz())
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("Runtime de inferência: %s", exc)
+    try:
+        EvidenceStore().purge_older_than(EVIDENCE_RETENTION_DAYS)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Retenção de evidência na inicialização falhou: %s", exc)
+    yield
+
 
 app = FastAPI(
     title="SmartGuard Vision Service",
@@ -26,6 +46,7 @@ app = FastAPI(
         "(passagem, permanência, ocultação, limite, retirada, etc.). "
         "Sem reconhecimento facial. Não declara furto automaticamente."
     ),
+    lifespan=lifespan,
 )
 
 app.add_middleware(

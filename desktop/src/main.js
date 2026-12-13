@@ -754,6 +754,12 @@ async function ensureVision() {
         DETECTION_ENABLED: 'true',
         // Presença simples gera ruído com HOG; permanência/comportamento ficam ligados
         PERSON_ALERT_ENABLED: 'false',
+        // Menos calor no Mac/PC: menos frames, imgsz menor, poucas threads Torch
+        DETECTION_EVERY_N_FRAMES: '8',
+        YOLO_IMGSZ: '416',
+        TORCH_NUM_THREADS: '2',
+        OMP_NUM_THREADS: '2',
+        MKL_NUM_THREADS: '2',
         EVIDENCE_CLIP_SECONDS: '6',
         EVIDENCE_CLIP_FPS: '5',
         RTSP_OPEN_TIMEOUT_SECONDS: '8',
@@ -873,6 +879,7 @@ async function ensureLocalStack() {
       CLOUD_GATEWAY_ENABLED: config.cloudGatewayEnabled ? 'true' : 'false',
       CLOUD_API_BASE_URL: (config.cloudApiBaseUrl || '').trim(),
       CLOUD_GATEWAY_HEARTBEAT_MS: '30000',
+      CLOUD_GATEWAY_SNAPSHOT_MS: '4000',
       CORS_ORIGINS: config.lanEnabled
         ? '*'
         : 'http://localhost:5173,http://127.0.0.1:5173,null,app://smartguard',

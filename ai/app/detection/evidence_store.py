@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import logging
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
 import cv2
 import numpy as np
 
-from app.config import EVIDENCE_DIR, PUBLIC_BASE_URL
+from app.config import EVIDENCE_DIR, EVIDENCE_RETENTION_DAYS, PUBLIC_BASE_URL
 
 logger = logging.getLogger("smartguard.evidence")
 
@@ -18,6 +19,27 @@ class EvidenceStore:
     def __init__(self) -> None:
         self.root = Path(EVIDENCE_DIR)
         self.root.mkdir(parents=True, exist_ok=True)
+
+    def purge_older_than(self, days: int | None = None) -> int:
+        """Apaga fotos/vídeos locais com mais de N dias (mtime)."""
+        keep_days = max(1, days if days is not None else EVIDENCE_RETENTION_DAYS)
+        cutoff = time.time() - (keep_days * 24 * 60 * 60)
+        removed = 0
+        try:
+            for path in self.root.iterdir():
+                if not path.is_file():
+                    continue
+                try:
+                    if path.stat().st_mtime < cutoff:
+                        path.unlink(missing_ok=True)
+                        removed += 1
+                except OSError as exc:
+                    logger.warning("Falha ao limpar evidência %s: %s", path.name, exc)
+        except OSError as exc:
+            logger.warning("Falha ao listar evidências para retenção: %s", exc)
+        if removed:
+            logger.info("Retenção de evidência: %s arquivo(s) com mais de %s dia(s) removido(s)", removed, keep_days)
+        return removed
 
     def save_frame(self, camera_id: int, frame: np.ndarray, suffix: str = "det") -> str:
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%f")

@@ -64,7 +64,7 @@ public class CloudGatewaySnapshotSyncService {
         return enabled && !apiBaseUrl.isBlank() && !deviceKey.isBlank();
     }
 
-    @Scheduled(fixedDelayString = "${smartguard.cloud-gateway.snapshot-interval-ms:15000}", initialDelay = 12000)
+    @Scheduled(fixedDelayString = "${smartguard.cloud-gateway.snapshot-interval-ms:4000}", initialDelay = 4000)
     public void pushAllSnapshots() {
         if (!isConfigured()) {
             return;

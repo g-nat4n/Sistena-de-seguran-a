@@ -15,9 +15,12 @@ READ_TIMEOUT_SECONDS = float(os.getenv("RTSP_READ_TIMEOUT_SECONDS", "5"))
 HEARTBEAT_SECONDS = float(os.getenv("RTSP_HEARTBEAT_SECONDS", "5"))
 RECONNECT_DELAY_SECONDS = float(os.getenv("RTSP_RECONNECT_DELAY_SECONDS", "3"))
 
-DETECTION_EVERY_N_FRAMES = int(os.getenv("DETECTION_EVERY_N_FRAMES", "4"))
+# Maior = menos CPU (padrão 8 ≈ 2–4 inferências/s por câmera em stream típico)
+DETECTION_EVERY_N_FRAMES = int(os.getenv("DETECTION_EVERY_N_FRAMES", "8"))
 YOLO_MODEL = os.getenv("YOLO_MODEL", "yolov8n.pt")
 YOLO_POSE_MODEL = os.getenv("YOLO_POSE_MODEL", "yolov8n-pose.pt")
+# Resolução de inferência (416 equilibra precisão × calor no Mac)
+YOLO_IMGSZ = int(os.getenv("YOLO_IMGSZ", "416"))
 # Confiança mais alta = menos falso positivo
 YOLO_CONFIDENCE = float(os.getenv("YOLO_CONFIDENCE", "0.55"))
 DWELL_SECONDS = float(os.getenv("DWELL_SECONDS", "18"))
@@ -50,6 +53,8 @@ EVIDENCE_DIR = os.getenv(
     "EVIDENCE_DIR",
     str(Path(__file__).resolve().parents[1] / "data" / "evidence"),
 )
+# Fotos/clips de evidência locais — alinhado à retenção da API (padrão 7 dias)
+EVIDENCE_RETENTION_DAYS = int(os.getenv("EVIDENCE_RETENTION_DAYS", os.getenv("ALERT_RETENTION_DAYS", "7")))
 DETECTION_ENABLED = os.getenv("DETECTION_ENABLED", "true").lower() in {"1", "true", "yes"}
 
 # Clip de evidência (~últimos N segundos antes do alerta)
