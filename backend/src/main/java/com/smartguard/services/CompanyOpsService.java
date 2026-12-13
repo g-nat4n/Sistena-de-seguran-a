@@ -43,6 +43,7 @@ import com.smartguard.repositories.AlertFeedbackRepository;
 import com.smartguard.repositories.AlertRepository;
 import com.smartguard.repositories.AlertSpecifications;
 import com.smartguard.repositories.BehaviorRuleRepository;
+import com.smartguard.repositories.OccurrenceHistoryRepository;
 import com.smartguard.repositories.CameraRepository;
 import com.smartguard.repositories.CustomerRepository;
 import com.smartguard.repositories.GatewayRepository;
@@ -79,6 +80,7 @@ public class CompanyOpsService {
     private final AlertRepository alertRepository;
     private final AlertEvidenceRepository alertEvidenceRepository;
     private final AlertFeedbackRepository alertFeedbackRepository;
+    private final OccurrenceHistoryRepository occurrenceHistoryRepository;
     private final BehaviorRuleRepository behaviorRuleRepository;
     private final SubscriptionRepository subscriptionRepository;
     private final InvoiceRepository invoiceRepository;
@@ -258,19 +260,21 @@ public class CompanyOpsService {
         if (camera.getStore() != null) {
             requireAccessibleStore(camera.getStore().getId());
         }
-        // Feedback referencia camera_id sem ON DELETE — limpar antes
-        alertFeedbackRepository.findByCameraId(cameraId).forEach(alertFeedbackRepository::delete);
-        // Remove alertas (e evidências em disco) antes — FK camera_id sem CASCADE
-        List<Alert> linked = alertRepository.findAll(
-                AlertSpecifications.withFilters(null, null, null, cameraId, null, null, null)
-        );
-        for (Alert alert : linked) {
-            alertService.delete(alert.getId());
+        // Limpa arquivos de evidência em disco antes dos deletes em lote
+        for (Long alertId : alertRepository.findIdsByCameraId(cameraId)) {
+            for (var evidence : alertEvidenceRepository.findByAlertId(alertId)) {
+                evidenceStorageService.deleteIfPresent(evidence.getMediaUrl());
+            }
         }
         if (camera.getSnapshotUrl() != null) {
             evidenceStorageService.deleteIfPresent(camera.getSnapshotUrl());
         }
-        cameraRepository.delete(camera);
+        // Ordem: filhos → alertas → câmera (JPQL bulk + clearAutomatically)
+        alertEvidenceRepository.deleteByCameraId(cameraId);
+        alertFeedbackRepository.deleteByCameraIdRefs(cameraId);
+        occurrenceHistoryRepository.deleteByCameraId(cameraId);
+        alertRepository.deleteByCameraId(cameraId);
+        cameraRepository.deleteById(cameraId);
     }
 
     private Alert requireAccessibleAlert(Long alertId) {

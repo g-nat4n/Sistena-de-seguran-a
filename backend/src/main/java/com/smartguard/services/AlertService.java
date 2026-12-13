@@ -67,15 +67,13 @@ public class AlertService {
         if (!alertRepository.existsById(id)) {
             throw new ResourceNotFoundException("Alerta não encontrado: " + id);
         }
-        List<AlertEvidence> evidences = alertEvidenceRepository.findByAlertId(id);
-        for (AlertEvidence evidence : evidences) {
+        for (AlertEvidence evidence : alertEvidenceRepository.findByAlertId(id)) {
             evidenceStorageService.deleteIfPresent(evidence.getMediaUrl());
         }
-        // Remove evidências da sessão/JPA antes do alerta — evita TransientPropertyValueException
-        if (!evidences.isEmpty()) {
-            alertEvidenceRepository.deleteAllInBatch(evidences);
-        }
-        alertFeedbackRepository.findByAlertIdOrderByCreatedAtDesc(id).forEach(alertFeedbackRepository::delete);
+        // Deletes via bulk JPQL + clearAutomatically evitam TransientPropertyValueException
+        alertEvidenceRepository.deleteByAlertId(id);
+        alertFeedbackRepository.deleteByAlertId(id);
+        occurrenceHistoryRepository.deleteByAlertId(id);
         alertRepository.deleteById(id);
     }
 
