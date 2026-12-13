@@ -155,7 +155,7 @@ public class CloudGatewayAlertSyncService {
     }
 
     private Path resolveLocalFile(String mediaUrl) {
-        String filename = EvidenceStorageService.filenameFromUrl(mediaUrl);
+        String filename = filenameFromUrl(mediaUrl);
         if (filename == null) {
             return null;
         }
@@ -169,6 +169,29 @@ public class CloudGatewayAlertSyncService {
             return aiEvidence;
         }
         return null;
+    }
+
+    private static String filenameFromUrl(String mediaUrl) {
+        if (mediaUrl == null || mediaUrl.isBlank()) {
+            return null;
+        }
+        String raw = mediaUrl.trim();
+        int q = raw.indexOf('?');
+        if (q >= 0) {
+            raw = raw.substring(0, q);
+        }
+        String lower = raw.toLowerCase(Locale.ROOT);
+        if (lower.startsWith("http://") || lower.startsWith("https://")) {
+            if (!lower.contains("/evidence/") && !lower.contains("/api/evidence/files/")) {
+                return null;
+            }
+        }
+        int slash = Math.max(raw.lastIndexOf('/'), raw.lastIndexOf('\\'));
+        String name = slash >= 0 ? raw.substring(slash + 1) : raw;
+        if (name.isBlank() || name.contains("..") || name.contains("/") || name.contains("\\")) {
+            return null;
+        }
+        return name;
     }
 
     private static boolean isVideo(String mediaType, String url) {
