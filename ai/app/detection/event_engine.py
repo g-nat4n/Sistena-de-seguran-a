@@ -78,7 +78,8 @@ class EventEngine:
         suggested = rules.get("suggestedMinConfidence")
         if suggested is not None:
             try:
-                min_conf = max(min_conf, float(suggested))
+                # Sobe um pouco com feedback negativo, mas não mata alertas da loja
+                min_conf = max(min_conf, min(0.58, float(suggested)))
             except (TypeError, ValueError):
                 pass
 
@@ -182,7 +183,8 @@ class EventEngine:
             and is_type_enabled("SUSPICIOUS_MOVEMENT", rules)
             and self._can_emit(camera_id, "SUSPICIOUS_MOVEMENT")
         ):
-            stable = [t for t in tracks if t.hits >= 8 and t.confidence >= 0.50]
+            # hits>=3: com YOLO em fila (não a cada frame) 8 era difícil de atingir
+            stable = [t for t in tracks if t.hits >= 3 and t.confidence >= 0.45]
             if stable:
                 best = max(stable, key=lambda item: item.confidence)
                 if not best.movement_alerted and best.confidence >= min_conf:

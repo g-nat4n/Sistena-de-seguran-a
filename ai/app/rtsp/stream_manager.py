@@ -26,7 +26,6 @@ from app.config import (
     YOLO_MODEL,
     YOLO_POSE_MODEL,
 )
-from app.detection.inference_runtime import INFERENCE_LOCK
 from app.detection.frame_buffer import FrameRingBuffer
 from app.rtsp.connection import mask_rtsp_url, open_rtsp_capture, probe_rtsp
 
@@ -41,6 +40,12 @@ class StreamHandle:
     preferred_transport: str | None = None
     stop_event: threading.Event = field(default_factory=threading.Event)
     thread: threading.Thread | None = None
+    # Último frame pendente para YOLO (não bloqueia o RTSP)
+    pending_frame: np.ndarray | None = None
+    pending_clip: list | None = None
+    pending_lock: threading.Lock = field(default_factory=threading.Lock)
+    tracker: object | None = None
+    clip_buffer: FrameRingBuffer | None = None
 
 
 class StreamManager:
@@ -53,6 +58,10 @@ class StreamManager:
         self._detector_cls = None
         self._event_engine = None
         self._tracker_cls = None
+        self._detect_wake = threading.Event()
+        self._detect_stop = threading.Event()
+        self._detect_thread: threading.Thread | None = None
+        self._detect_started = False
 
     def get_snapshot_jpeg(self, camera_id: int) -> bytes | None:
         with self._jpeg_lock:
@@ -85,6 +94,7 @@ class StreamManager:
         self._tracker_cls = CentroidTracker
         self._event_engine = EventEngine()
         self._detector_cls = PosePersonDetector
+        self._ensure_detect_worker()
 
     def _get_detector(self):
         self._ensure_detection()
@@ -95,6 +105,76 @@ class StreamManager:
                 box_model=YOLO_MODEL,
             )
         return self._detector
+
+    def _ensure_detect_worker(self) -> None:
+        """Worker único: processa frames pendentes sem travar o RTSP e sem pular câmeras."""
+        if self._detect_started or not DETECTION_ENABLED:
+            return
+        self._detect_started = True
+        self._detect_stop.clear()
+        self._detect_thread = threading.Thread(
+            target=self._detect_worker_loop,
+            name="yolo-detect-worker",
+            daemon=True,
+        )
+        self._detect_thread.start()
+        logger.info("Worker de detecção YOLO iniciado (fila por câmera)")
+
+    def _queue_detection(self, handle: StreamHandle, frame: np.ndarray, clip_frames: list) -> None:
+        with handle.pending_lock:
+            handle.pending_frame = frame
+            handle.pending_clip = clip_frames
+        self._detect_wake.set()
+
+    def _detect_worker_loop(self) -> None:
+        while not self._detect_stop.is_set():
+            self._detect_wake.wait(timeout=0.35)
+            self._detect_wake.clear()
+            # Snapshot dos handles ativos
+            with self._lock:
+                handles = list(self._streams.values())
+            for handle in handles:
+                if handle.stop_event.is_set():
+                    continue
+                frame = None
+                clip = None
+                with handle.pending_lock:
+                    if handle.pending_frame is not None:
+                        frame = handle.pending_frame
+                        clip = handle.pending_clip or []
+                        handle.pending_frame = None
+                        handle.pending_clip = None
+                if frame is None:
+                    continue
+                try:
+                    self._run_detection(handle, frame, clip)
+                except Exception as det_exc:  # noqa: BLE001
+                    logger.warning(
+                        "Detecção falhou camera_id=%s: %s",
+                        handle.camera_id,
+                        det_exc,
+                    )
+
+    def _run_detection(self, handle: StreamHandle, frame: np.ndarray, clip_frames: list) -> None:
+        if handle.tracker is None:
+            return
+        detections = self._get_detector().detect(frame)
+        tracks = handle.tracker.update(detections)
+        if tracks and self._event_engine is not None:
+            created = self._event_engine.evaluate(
+                camera_id=handle.camera_id,
+                camera_identifier=handle.camera_identifier,
+                frame=frame,
+                tracks=tracks,
+                recent_frames=clip_frames,
+            )
+            if created:
+                logger.info(
+                    "Alertas gerados camera_id=%s count=%s ids=%s",
+                    handle.camera_id,
+                    len(created),
+                    ",".join(created),
+                )
 
     def test(self, camera_id: int, rtsp_url: str, camera_identifier: str = "") -> dict:
         logger.info(
@@ -128,11 +208,19 @@ class StreamManager:
                     "message": "Stream já estava em execução (URL atualizada se necessário)",
                 }
 
+            if DETECTION_ENABLED:
+                self._ensure_detection()
             handle = StreamHandle(
                 camera_id=camera_id,
                 camera_identifier=camera_identifier,
                 rtsp_url=rtsp_url,
                 preferred_transport=probe.transport,
+                tracker=self._tracker_cls() if DETECTION_ENABLED and self._tracker_cls else None,
+                clip_buffer=FrameRingBuffer(
+                    max_frames=max(8, int(EVIDENCE_CLIP_SECONDS * EVIDENCE_CLIP_FPS))
+                )
+                if DETECTION_ENABLED
+                else None,
             )
             thread = threading.Thread(
                 target=self._run_loop,
@@ -176,13 +264,7 @@ class StreamManager:
     def _run_loop(self, handle: StreamHandle) -> None:
         camera_id = handle.camera_id
         consecutive_failures = 0
-        tracker = None
-        clip_buffer = FrameRingBuffer(
-            max_frames=max(8, int(EVIDENCE_CLIP_SECONDS * EVIDENCE_CLIP_FPS))
-        )
-        if DETECTION_ENABLED:
-            self._ensure_detection()
-            tracker = self._tracker_cls()
+        clip_buffer = handle.clip_buffer
         frame_index = 0
         last_buffer_push = 0.0
         buffer_interval = 1.0 / max(1.0, EVIDENCE_CLIP_FPS)
@@ -221,7 +303,7 @@ class StreamManager:
                         self._heartbeat(camera_id, "CONNECTED", None)
                         last_heartbeat = now
 
-                    if DETECTION_ENABLED and now - last_buffer_push >= buffer_interval:
+                    if DETECTION_ENABLED and clip_buffer is not None and now - last_buffer_push >= buffer_interval:
                         clip_buffer.push(frame)
                         last_buffer_push = now
 
@@ -229,30 +311,14 @@ class StreamManager:
                     # Preview a cada frame: app local e sync nuvem ficam fluidos
                     self._store_preview_frame(camera_id, frame)
 
-                    if DETECTION_ENABLED and tracker is not None and frame_index % DETECTION_EVERY_N_FRAMES == 0:
-                        # Nunca bloqueia o RTSP esperando YOLO de outra câmera
-                        if INFERENCE_LOCK.acquire(blocking=False):
-                            try:
-                                detections = self._get_detector().detect(frame)
-                                tracks = tracker.update(detections)
-                                if tracks:
-                                    self._event_engine.evaluate(
-                                        camera_id=handle.camera_id,
-                                        camera_identifier=handle.camera_identifier,
-                                        frame=frame,
-                                        tracks=tracks,
-                                        recent_frames=clip_buffer.snapshot(),
-                                    )
-                            except Exception as det_exc:  # noqa: BLE001
-                                logger.warning(
-                                    "Detecção falhou camera_id=%s: %s",
-                                    camera_id,
-                                    det_exc,
-                                )
-                            finally:
-                                INFERENCE_LOCK.release()
-
-                    # Sem sleep fixo: deixa o RTSP correr (preview ao vivo no app)
+                    # Enfileira para o worker YOLO (não bloqueia RTSP; não descarta câmera)
+                    if (
+                        DETECTION_ENABLED
+                        and handle.tracker is not None
+                        and frame_index % DETECTION_EVERY_N_FRAMES == 0
+                    ):
+                        clip_snap = clip_buffer.snapshot() if clip_buffer is not None else []
+                        self._queue_detection(handle, frame.copy(), clip_snap)
 
             except Exception as exc:  # noqa: BLE001
                 consecutive_failures += 1

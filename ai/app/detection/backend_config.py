@@ -89,6 +89,10 @@ def fetch_vision_rules(force: bool = False) -> dict[str, Any]:
                 },
                 "suggestedMinConfidence": accuracy.get("suggestedMinConfidence"),
             }
+        else:
+            # 401/404/500: não filtrar tipos (senão zera alertas)
+            logger.warning("Regras vision HTTP %s — liberando tipos core", response.status_code)
+            data["enabledTypes"] = None
     except Exception as exc:  # noqa: BLE001
         logger.debug("Regras via backend indisponíveis: %s", exc)
         data["enabledTypes"] = None  # None = não filtrar (backend offline)

@@ -49,9 +49,24 @@ public class InternalVisionConfigController {
             @RequestHeader(value = "X-Service-Token", required = false) String token
     ) {
         assertToken(token);
-        List<BehaviorRuleResponse> custom = behaviorRuleService.list();
-        List<DetectionConfigItem> catalog = settingsService.getStoreSettings().detectionConfigs();
-        Map<String, Object> accuracy = trainingSampleService.accuracyHints();
+        List<BehaviorRuleResponse> custom = List.of();
+        List<DetectionConfigItem> catalog = List.of();
+        Map<String, Object> accuracy = Map.of("suggestedMinConfidence", 0.50);
+        try {
+            custom = behaviorRuleService.list();
+        } catch (Exception ignored) {
+            // Vision segue com catálogo vazio / tipos core
+        }
+        try {
+            catalog = settingsService.getStoreSettings().detectionConfigs();
+        } catch (Exception ignored) {
+            // Sem loja ainda — Vision não deve ficar sem alertar
+        }
+        try {
+            accuracy = trainingSampleService.accuracyHints();
+        } catch (Exception ignored) {
+            // mantém default
+        }
         return Map.of(
                 "catalog", catalog,
                 "customRules", custom,

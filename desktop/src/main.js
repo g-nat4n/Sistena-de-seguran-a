@@ -754,14 +754,16 @@ async function ensureVision() {
         DETECTION_ENABLED: 'true',
         // Presença estável gera alerta auxiliar e sobe para a nuvem (Gateway→Nuvem)
         PERSON_ALERT_ENABLED: 'true',
-        MIN_ALERT_CONFIDENCE: '0.55',
-        LOITERING_SECONDS: '12',
-        // Menos calor no Mac/PC: menos frames, imgsz menor, poucas threads Torch
-        DETECTION_EVERY_N_FRAMES: '6',
+        MIN_ALERT_CONFIDENCE: '0.48',
+        LOITERING_SECONDS: '10',
+        // Menos calor no Mac/PC, mas sem matar alertas (fila YOLO dedicada)
+        DETECTION_EVERY_N_FRAMES: '4',
         YOLO_IMGSZ: '416',
+        YOLO_CONFIDENCE: '0.42',
         TORCH_NUM_THREADS: '3',
         OMP_NUM_THREADS: '3',
         MKL_NUM_THREADS: '3',
+        ALERT_COOLDOWN_SECONDS: '35',
         EVIDENCE_CLIP_SECONDS: '6',
         EVIDENCE_CLIP_FPS: '5',
         RTSP_OPEN_TIMEOUT_SECONDS: '8',
