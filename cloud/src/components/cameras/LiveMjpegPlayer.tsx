@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { memo, useEffect, useMemo, useState } from 'react'
 import { getToken } from '../../services/tokenStorage'
 
 function resolveApiBase() {
@@ -9,11 +9,10 @@ function resolveApiBase() {
   }
   const env = import.meta.env.VITE_API_BASE_URL || '/api'
   if (env.startsWith('http')) return env.replace(/\/$/, '')
-  // relativo: usa a origem do painel (nginx proxy /api)
   return `${window.location.origin}${env.startsWith('/') ? env : `/${env}`}`.replace(/\/$/, '')
 }
 
-export function LiveMjpegPlayer({
+function LiveMjpegPlayerInner({
   cameraId,
   cameraName,
   fallbackUrl,
@@ -31,6 +30,7 @@ export function LiveMjpegPlayer({
     const token = getToken()
     if (!token || !Number.isFinite(cameraId)) return null
     const base = resolveApiBase()
+    // tick só muda em reconnect — não fica reiniciando o stream a cada poll da página
     return `${base}/company/cameras/${cameraId}/live.mjpeg?access_token=${encodeURIComponent(token)}&t=${tick}`
   }, [cameraId, tick])
 
@@ -38,10 +38,9 @@ export function LiveMjpegPlayer({
     setLiveOk(true)
   }, [cameraId])
 
-  // Se o MJPEG cair, tenta de novo a cada 8s
   useEffect(() => {
     if (liveOk) return
-    const id = window.setInterval(() => setTick((n) => n + 1), 8000)
+    const id = window.setInterval(() => setTick((n) => n + 1), 4000)
     return () => window.clearInterval(id)
   }, [liveOk])
 
@@ -53,7 +52,9 @@ export function LiveMjpegPlayer({
           src={liveSrc}
           alt={cameraName || 'Ao vivo'}
           className={className || 'aspect-video w-full object-cover'}
+          decoding="async"
           onError={() => setLiveOk(false)}
+          onLoad={() => setLiveOk(true)}
         />
         <span className="absolute left-3 top-3 rounded-md border border-sg-green/40 bg-black/55 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-sg-green">
           Ao vivo
@@ -65,7 +66,12 @@ export function LiveMjpegPlayer({
   if (fallbackUrl) {
     return (
       <div className="relative">
-        <img src={fallbackUrl} alt={cameraName || 'Preview'} className={className || 'aspect-video w-full object-cover'} />
+        <img
+          src={fallbackUrl}
+          alt={cameraName || 'Preview'}
+          className={className || 'aspect-video w-full object-cover'}
+          onError={() => undefined}
+        />
         <span className="absolute left-3 top-3 rounded-md border border-sg-amber/40 bg-black/55 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-sg-amber">
           Snapshot
         </span>
@@ -79,3 +85,5 @@ export function LiveMjpegPlayer({
     </div>
   )
 }
+
+export const LiveMjpegPlayer = memo(LiveMjpegPlayerInner)

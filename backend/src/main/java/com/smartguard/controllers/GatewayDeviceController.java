@@ -16,8 +16,10 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -72,6 +74,22 @@ public class GatewayDeviceController {
     ) {
         gatewayDeviceRateLimiter.checkSnapshot(request.deviceKey() + "|live|" + clientIp(http));
         return gatewayLiveFrameIngestService.ingest(request);
+    }
+
+    /** Frame ao vivo binário (mais rápido que JSON+Base64). */
+    @PostMapping(value = "/cameras/live-frame-bin", consumes = MediaType.IMAGE_JPEG_VALUE)
+    public Map<String, Object> ingestLiveFrameBinary(
+            @RequestHeader("X-Device-Key") String deviceKey,
+            @RequestHeader("X-Camera-Identifier") String cameraIdentifier,
+            @RequestHeader(value = "X-Camera-Name", required = false) String cameraName,
+            @RequestHeader(value = "X-Camera-Location", required = false) String cameraLocation,
+            @RequestBody byte[] jpeg,
+            HttpServletRequest http
+    ) {
+        gatewayDeviceRateLimiter.checkSnapshot(deviceKey + "|live|" + clientIp(http));
+        return gatewayLiveFrameIngestService.ingestBytes(
+                deviceKey, cameraIdentifier, cameraName, cameraLocation, jpeg
+        );
     }
 
     private static String clientIp(HttpServletRequest http) {

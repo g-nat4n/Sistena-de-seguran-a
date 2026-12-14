@@ -41,7 +41,7 @@ export function MonitoringPage() {
     if (customerId == null) return
     const id = window.setInterval(() => {
       void fetchMonitoring(customerId).then(setItems).catch(() => undefined)
-    }, 1500)
+    }, 5000)
     return () => window.clearInterval(id)
   }, [load, customerId])
 
@@ -81,8 +81,8 @@ export function MonitoringPage() {
       />
 
       <div className="rounded-xl border border-sg-blue/25 bg-sg-blue/5 px-4 py-3 text-sm text-sg-muted">
-        Gateway <strong className="text-sg-text">ONLINE</strong> = heartbeat recente (~90s). Preview de vídeo no
-        painel depende do PC publicar snapshot/HLS; o RTSP em si roda só na loja.
+        Gateway <strong className="text-sg-text">ONLINE</strong> = heartbeat recente (~90s). O vídeo ao vivo vem do
+        PC da loja (MJPEG); o RTSP em si roda só na loja.
       </div>
 
       {error ? <p className="text-sm text-sg-red">{error}</p> : null}

@@ -5,7 +5,6 @@ import com.smartguard.exceptions.ResourceNotFoundException;
 import com.smartguard.repositories.CameraRepository;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
@@ -58,8 +57,9 @@ public class CompanyLiveStreamService {
             if (frame != null) {
                 lastSeenFrameAt = now;
                 byte[] jpeg = frame.jpeg();
-                boolean changed = lastSent == null || !Arrays.equals(jpeg, lastSent);
-                if (changed || now - lastWriteAt >= 400L) {
+                // Novo objeto no hub = frame novo; keepalive só se ficar parado
+                boolean changed = jpeg != lastSent;
+                if (changed || now - lastWriteAt >= 250L) {
                     writePart(out, jpeg);
                     lastSent = jpeg;
                     lastWriteAt = now;
@@ -67,7 +67,7 @@ public class CompanyLiveStreamService {
             } else if (now - lastSeenFrameAt > MAX_IDLE_MS) {
                 break;
             }
-            Thread.sleep(50);
+            Thread.sleep(20);
         }
     }
 

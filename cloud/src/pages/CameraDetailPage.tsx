@@ -53,7 +53,7 @@ export function CameraDetailPage() {
     }
 
     void load(true)
-    const timer = window.setInterval(() => void load(false), 1000)
+    const timer = window.setInterval(() => void load(false), 4000)
     return () => {
       cancelled = true
       window.clearInterval(timer)
