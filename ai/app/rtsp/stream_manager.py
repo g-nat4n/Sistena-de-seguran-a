@@ -26,6 +26,7 @@ from app.config import (
     YOLO_MODEL,
     YOLO_POSE_MODEL,
 )
+from app.detection.inference_runtime import INFERENCE_LOCK
 from app.detection.frame_buffer import FrameRingBuffer
 from app.rtsp.connection import mask_rtsp_url, open_rtsp_capture, probe_rtsp
 
@@ -225,31 +226,33 @@ class StreamManager:
                         last_buffer_push = now
 
                     frame_index += 1
-                    # Preview frequente para o sync Gateway→Nuvem (~2–4s)
-                    if frame_index % 2 == 0:
-                        self._store_preview_frame(camera_id, frame)
+                    # Preview a cada frame: app local e sync nuvem ficam fluidos
+                    self._store_preview_frame(camera_id, frame)
 
                     if DETECTION_ENABLED and tracker is not None and frame_index % DETECTION_EVERY_N_FRAMES == 0:
-                        try:
-                            detections = self._get_detector().detect(frame)
-                            tracks = tracker.update(detections)
-                            if tracks:
-                                self._event_engine.evaluate(
-                                    camera_id=handle.camera_id,
-                                    camera_identifier=handle.camera_identifier,
-                                    frame=frame,
-                                    tracks=tracks,
-                                    recent_frames=clip_buffer.snapshot(),
+                        # Nunca bloqueia o RTSP esperando YOLO de outra câmera
+                        if INFERENCE_LOCK.acquire(blocking=False):
+                            try:
+                                detections = self._get_detector().detect(frame)
+                                tracks = tracker.update(detections)
+                                if tracks:
+                                    self._event_engine.evaluate(
+                                        camera_id=handle.camera_id,
+                                        camera_identifier=handle.camera_identifier,
+                                        frame=frame,
+                                        tracks=tracks,
+                                        recent_frames=clip_buffer.snapshot(),
+                                    )
+                            except Exception as det_exc:  # noqa: BLE001
+                                logger.warning(
+                                    "Detecção falhou camera_id=%s: %s",
+                                    camera_id,
+                                    det_exc,
                                 )
-                        except Exception as det_exc:  # noqa: BLE001
-                            # Não derruba o RTSP se a detecção falhar (YOLO/HOG ausente)
-                            logger.warning(
-                                "Detecção falhou camera_id=%s: %s",
-                                camera_id,
-                                det_exc,
-                            )
+                            finally:
+                                INFERENCE_LOCK.release()
 
-                    time.sleep(0.01)
+                    # Sem sleep fixo: deixa o RTSP correr (preview ao vivo no app)
 
             except Exception as exc:  # noqa: BLE001
                 consecutive_failures += 1

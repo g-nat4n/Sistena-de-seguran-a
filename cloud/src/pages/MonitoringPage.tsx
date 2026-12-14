@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Badge } from '../components/ui/Badge'
 import { PageHeader } from '../components/ui/PageHeader'
+import { useWorkspace } from '../contexts/WorkspaceContext'
 import { fetchMonitoring } from '../services/companyService'
 import type { MonitoringItem } from '../types/company'
 
@@ -12,29 +13,36 @@ function tone(status: string) {
 }
 
 export function MonitoringPage() {
+  const { customerId, customerName } = useWorkspace()
   const [items, setItems] = useState<MonitoringItem[]>([])
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
 
-  const load = async () => {
+  const load = useCallback(async () => {
+    if (customerId == null) {
+      setItems([])
+      setLoading(false)
+      return
+    }
     setLoading(true)
     setError(null)
     try {
-      setItems(await fetchMonitoring())
+      setItems(await fetchMonitoring(customerId))
     } catch (ex) {
       setError(ex instanceof Error ? ex.message : 'Falha')
     } finally {
       setLoading(false)
     }
-  }
+  }, [customerId])
 
   useEffect(() => {
     void load()
+    if (customerId == null) return
     const id = window.setInterval(() => {
-      void fetchMonitoring().then(setItems).catch(() => undefined)
-    }, 15000)
+      void fetchMonitoring(customerId).then(setItems).catch(() => undefined)
+    }, 1500)
     return () => window.clearInterval(id)
-  }, [])
+  }, [load, customerId])
 
   const cameras = items.filter((i) => i.kind === 'CAMERA')
   const gateways = items.filter((i) => i.kind === 'GATEWAY')
@@ -44,10 +52,15 @@ export function MonitoringPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Monitoramento"
-        description="Grade de saúde das câmeras e gateways — no mesmo espírito do app da loja."
+        title={customerName ? `Monitoramento · ${customerName}` : 'Monitoramento'}
+        description={
+          customerName
+            ? `Grade de câmeras e gateways da empresa ${customerName}.`
+            : 'Selecione uma empresa no topo para ver a grade.'
+        }
         action={
           <div className="flex flex-wrap items-center gap-2">
+            {customerName ? <Badge tone="blue">{customerName}</Badge> : null}
             <Badge tone="green">
               {onlineCams}/{cameras.length} câmeras
             </Badge>
@@ -57,7 +70,8 @@ export function MonitoringPage() {
             <button
               type="button"
               onClick={() => void load()}
-              className="rounded-lg border border-sg-border px-3 py-1.5 text-xs text-sg-muted hover:text-sg-text"
+              disabled={customerId == null}
+              className="rounded-lg border border-sg-border px-3 py-1.5 text-xs text-sg-muted hover:text-sg-text disabled:opacity-50"
             >
               Atualizar
             </button>

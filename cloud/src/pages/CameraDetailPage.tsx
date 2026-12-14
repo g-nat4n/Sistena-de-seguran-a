@@ -1,18 +1,28 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, MapPin } from 'lucide-react'
 import { Badge } from '../components/ui/Badge'
 import { PageHeader } from '../components/ui/PageHeader'
+import { useWorkspace } from '../contexts/WorkspaceContext'
 import { fetchCompanyAlerts, fetchCompanyCamera } from '../services/companyService'
 import type { CompanyAlertItem, CompanyCameraItem } from '../types/company'
 
+function ageSeconds(iso?: string | null) {
+  if (!iso) return null
+  const t = Date.parse(iso)
+  if (Number.isNaN(t)) return null
+  return Math.max(0, Math.round((Date.now() - t) / 1000))
+}
+
 export function CameraDetailPage() {
   const { id } = useParams()
+  const { customerId } = useWorkspace()
   const cameraId = Number(id)
   const [camera, setCamera] = useState<CompanyCameraItem | null>(null)
   const [alerts, setAlerts] = useState<CompanyAlertItem[]>([])
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
+  const [tick, setTick] = useState(0)
 
   useEffect(() => {
     if (!Number.isFinite(cameraId)) {
@@ -28,11 +38,12 @@ export function CameraDetailPage() {
       try {
         const [cam, allAlerts] = await Promise.all([
           fetchCompanyCamera(cameraId),
-          fetchCompanyAlerts(undefined, 100),
+          fetchCompanyAlerts(customerId ?? undefined, 100),
         ])
         if (cancelled) return
         setCamera(cam)
         setAlerts(allAlerts.filter((a) => a.cameraId === cameraId))
+        setTick((n) => n + 1)
       } catch (ex) {
         if (!cancelled) setError(ex instanceof Error ? ex.message : 'Câmera não encontrada')
       } finally {
@@ -41,12 +52,14 @@ export function CameraDetailPage() {
     }
 
     void load(true)
-    const timer = window.setInterval(() => void load(false), 10000)
+    const timer = window.setInterval(() => void load(false), 1000)
     return () => {
       cancelled = true
       window.clearInterval(timer)
     }
-  }, [cameraId])
+  }, [cameraId, customerId])
+
+  const staleSec = useMemo(() => ageSeconds(camera?.lastSeenAt), [camera?.lastSeenAt, tick])
 
   if (loading) return <p className="text-sm text-sg-muted">Carregando câmera...</p>
   if (error || !camera) {
@@ -63,8 +76,9 @@ export function CameraDetailPage() {
   const previewBase = camera.snapshotUrl || camera.demoMediaUrl || camera.hlsUrl
   const preview =
     previewBase && !previewBase.includes('.m3u8')
-      ? `${previewBase}${previewBase.includes('?') ? '&' : '?'}t=${encodeURIComponent(camera.lastSeenAt || String(Date.now()))}`
+      ? `${previewBase}${previewBase.includes('?') ? '&' : '?'}t=${encodeURIComponent(`${camera.lastSeenAt || ''}-${tick}`)}`
       : previewBase
+  const stale = staleSec != null && staleSec > 12
 
   return (
     <div>
@@ -79,13 +93,21 @@ export function CameraDetailPage() {
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone={camera.online || camera.status === 'ONLINE' ? 'green' : 'red'}>{camera.status}</Badge>
             <Badge tone="neutral">Stream: {camera.streamState || 'IDLE'}</Badge>
+            {stale ? <Badge tone="amber">Frame parado · {staleSec}s</Badge> : <Badge tone="green">Preview ao vivo</Badge>}
           </div>
         }
       />
 
-      <div className="mb-4 rounded-xl border border-sg-blue/25 bg-sg-blue/5 px-4 py-3 text-sm text-sg-muted">
-        Preview atualiza a cada ~15s com snapshot enviado pelo PC da loja (Gateway → Nuvem).
-        RTSP e zonas continuam no app local; esta tela mostra o último frame publicado na nuvem.
+      <div
+        className={`mb-4 rounded-xl border px-4 py-3 text-sm ${
+          stale
+            ? 'border-sg-amber/40 bg-sg-amber/10 text-sg-muted'
+            : 'border-sg-blue/25 bg-sg-blue/5 text-sg-muted'
+        }`}
+      >
+        {stale
+          ? `Último frame há ${staleSec}s — o PC da loja não está enviando snapshots novos (Gateway → Nuvem / Vision).`
+          : 'Preview por snapshots (~1–1,5s). Ainda não é stream contínuo — RTSP fluido fica no app da loja.'}
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[1.4fr_0.8fr]">
@@ -99,7 +121,12 @@ export function CameraDetailPage() {
                 </a>
               </div>
             ) : (
-              <img src={preview} alt={camera.name} className="aspect-video w-full object-cover" />
+              <img
+                key={`${camera.snapshotUrl}-${tick}`}
+                src={preview}
+                alt={camera.name}
+                className="aspect-video w-full object-cover"
+              />
             )
           ) : (
             <div className="flex aspect-video items-center justify-center text-sg-muted">

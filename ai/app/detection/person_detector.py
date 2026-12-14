@@ -12,7 +12,7 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 
-from app.detection.inference_runtime import INFERENCE_LOCK, yolo_predict_kwargs
+from app.detection.inference_runtime import yolo_predict_kwargs
 
 logger = logging.getLogger("smartguard.detection")
 
@@ -73,8 +73,7 @@ class PersonDetector:
     def _detect_yolo(self, frame: np.ndarray) -> list[PersonDetection]:
         assert self._yolo is not None
         kwargs = yolo_predict_kwargs({"conf": self.confidence, "classes": [0]})
-        with INFERENCE_LOCK:
-            results = self._yolo.predict(frame, **kwargs)
+        results = self._yolo.predict(frame, **kwargs)
         detections: list[PersonDetection] = []
         if not results:
             return detections

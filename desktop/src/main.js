@@ -757,11 +757,11 @@ async function ensureVision() {
         MIN_ALERT_CONFIDENCE: '0.55',
         LOITERING_SECONDS: '12',
         // Menos calor no Mac/PC: menos frames, imgsz menor, poucas threads Torch
-        DETECTION_EVERY_N_FRAMES: '8',
+        DETECTION_EVERY_N_FRAMES: '6',
         YOLO_IMGSZ: '416',
-        TORCH_NUM_THREADS: '2',
-        OMP_NUM_THREADS: '2',
-        MKL_NUM_THREADS: '2',
+        TORCH_NUM_THREADS: '3',
+        OMP_NUM_THREADS: '3',
+        MKL_NUM_THREADS: '3',
         EVIDENCE_CLIP_SECONDS: '6',
         EVIDENCE_CLIP_FPS: '5',
         RTSP_OPEN_TIMEOUT_SECONDS: '8',
@@ -881,7 +881,7 @@ async function ensureLocalStack() {
       CLOUD_GATEWAY_ENABLED: config.cloudGatewayEnabled ? 'true' : 'false',
       CLOUD_API_BASE_URL: (config.cloudApiBaseUrl || '').trim(),
       CLOUD_GATEWAY_HEARTBEAT_MS: '30000',
-      CLOUD_GATEWAY_SNAPSHOT_MS: '4000',
+      CLOUD_GATEWAY_SNAPSHOT_MS: '1500',
       CORS_ORIGINS: config.lanEnabled
         ? '*'
         : 'http://localhost:5173,http://127.0.0.1:5173,null,app://smartguard',
