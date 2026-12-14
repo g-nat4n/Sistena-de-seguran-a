@@ -53,8 +53,8 @@ smartguard:
     enabled: ${CLOUD_GATEWAY_ENABLED:false}
     api-base-url: ${CLOUD_API_BASE_URL:}
     heartbeat-interval-ms: ${CLOUD_GATEWAY_HEARTBEAT_MS:30000}
-    snapshot-interval-ms: ${CLOUD_GATEWAY_SNAPSHOT_MS:1500}
-    live-interval-ms: ${CLOUD_GATEWAY_LIVE_MS:120}
+    snapshot-interval-ms: ${CLOUD_GATEWAY_SNAPSHOT_MS:30000}
+    live-interval-ms: ${CLOUD_GATEWAY_LIVE_MS:80}
   remote:
     enabled: ${REMOTE_GATEWAY_ENABLED:false}
     viewer-base-url: ${REMOTE_VIEWER_BASE_URL:}

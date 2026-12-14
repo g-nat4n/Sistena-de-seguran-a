@@ -33,7 +33,15 @@ public class CompanyLiveStreamService {
         map.put("live", fresh);
         map.put("lastFrameAt", frame == null ? null : frame.at().toString());
         map.put("mjpegPath", "/api/company/cameras/" + camera.getId() + "/live.mjpeg");
+        map.put("jpegPath", "/api/company/cameras/" + camera.getId() + "/live.jpg");
         return map;
+    }
+
+    /** Último JPEG em memória (sem disco). */
+    public byte[] latestJpeg(Long cameraId) {
+        requireCamera(cameraId);
+        LiveFrameHub.Frame frame = liveFrameHub.get(cameraId);
+        return frame == null ? null : frame.jpeg();
     }
 
     public StreamingResponseBody mjpeg(Long cameraId) {

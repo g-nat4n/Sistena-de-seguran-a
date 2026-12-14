@@ -77,7 +77,10 @@ public class GatewayDeviceController {
     }
 
     /** Frame ao vivo binário (mais rápido que JSON+Base64). */
-    @PostMapping(value = "/cameras/live-frame-bin", consumes = MediaType.IMAGE_JPEG_VALUE)
+    @PostMapping(
+            value = "/cameras/live-frame-bin",
+            consumes = {MediaType.IMAGE_JPEG_VALUE, MediaType.APPLICATION_OCTET_STREAM_VALUE, MediaType.ALL_VALUE}
+    )
     public Map<String, Object> ingestLiveFrameBinary(
             @RequestHeader("X-Device-Key") String deviceKey,
             @RequestHeader("X-Camera-Identifier") String cameraIdentifier,

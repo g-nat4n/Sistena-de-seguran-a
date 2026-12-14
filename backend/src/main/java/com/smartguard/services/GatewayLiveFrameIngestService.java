@@ -6,7 +6,6 @@ import com.smartguard.entities.Gateway;
 import com.smartguard.entities.Store;
 import com.smartguard.entities.enums.CameraStatus;
 import com.smartguard.entities.enums.CameraType;
-import com.smartguard.entities.enums.GatewayStatus;
 import com.smartguard.entities.enums.StreamState;
 import com.smartguard.exceptions.BusinessException;
 import com.smartguard.exceptions.ResourceNotFoundException;
@@ -18,19 +17,20 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Ingestão de frames ao vivo: caminho quente só em memória.
- * Status no banco é atualizado no máximo a cada {@link #STATUS_TOUCH_MS}.
+ * Frames ao vivo: só memória ({@link LiveFrameHub}).
+ * Não grava JPEG no disco nem atualiza status a cada frame — heartbeat/alertas cuidam do banco.
  */
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class GatewayLiveFrameIngestService {
 
-    private static final int MAX_BYTES = 2 * 1024 * 1024;
-    private static final long STATUS_TOUCH_MS = 12_000L;
+    private static final int MAX_BYTES = 900 * 1024;
 
     private final GatewayRepository gatewayRepository;
     private final CameraRepository cameraRepository;
@@ -38,16 +38,15 @@ public class GatewayLiveFrameIngestService {
     private final TransactionTemplate transactionTemplate;
 
     private final ConcurrentHashMap<String, ResolvedCamera> cameraByKey = new ConcurrentHashMap<>();
-    private final ConcurrentHashMap<Long, AtomicLong> lastStatusTouch = new ConcurrentHashMap<>();
+    private final AtomicLong received = new AtomicLong();
 
     public Map<String, Object> ingest(GatewayCameraSnapshotRequest request) {
-        byte[] jpeg = decode(request.imageBase64());
         return ingestBytes(
                 request.deviceKey(),
                 request.cameraIdentifier(),
                 request.cameraName(),
                 request.cameraLocation(),
-                jpeg
+                decode(request.imageBase64())
         );
     }
 
@@ -79,8 +78,13 @@ public class GatewayLiveFrameIngestService {
             }
         }
 
+        // Só memória — sem save de frame/status
         liveFrameHub.publish(resolved.cameraId(), identifier, resolved.gatewayId(), jpeg);
-        maybeTouchStatus(resolved);
+
+        long n = received.incrementAndGet();
+        if (n == 1 || n % 200 == 0) {
+            log.info("Live-frame em memória: total={} cameraId={} bytes={}", n, resolved.cameraId(), jpeg.length);
+        }
 
         return Map.of(
                 "ok", true,
@@ -88,31 +92,6 @@ public class GatewayLiveFrameIngestService {
                 "cameraIdentifier", identifier,
                 "bytes", jpeg.length
         );
-    }
-
-    private void maybeTouchStatus(ResolvedCamera resolved) {
-        long now = System.currentTimeMillis();
-        AtomicLong last = lastStatusTouch.computeIfAbsent(resolved.cameraId(), id -> new AtomicLong(0));
-        long prev = last.get();
-        if (now - prev < STATUS_TOUCH_MS) {
-            return;
-        }
-        if (!last.compareAndSet(prev, now)) {
-            return;
-        }
-        transactionTemplate.executeWithoutResult(status -> {
-            gatewayRepository.findById(resolved.gatewayId()).ifPresent(gateway -> {
-                gateway.setStatus(GatewayStatus.ONLINE);
-                gateway.setLastSeenAt(Instant.now());
-                gatewayRepository.save(gateway);
-            });
-            cameraRepository.findById(resolved.cameraId()).ifPresent(camera -> {
-                camera.setStatus(CameraStatus.ONLINE);
-                camera.setStreamState(StreamState.CONNECTED);
-                camera.setLastSeenAt(Instant.now());
-                cameraRepository.save(camera);
-            });
-        });
     }
 
     private ResolvedCamera resolveAndCache(
@@ -151,7 +130,6 @@ public class GatewayLiveFrameIngestService {
 
         ResolvedCamera resolved = new ResolvedCamera(camera.getId(), gateway.getId());
         cameraByKey.put(deviceKey + "|" + identifier, resolved);
-        lastStatusTouch.put(camera.getId(), new AtomicLong(0));
         return resolved;
     }
 

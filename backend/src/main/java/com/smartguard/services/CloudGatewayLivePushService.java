@@ -1,5 +1,6 @@
 package com.smartguard.services;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartguard.entities.Camera;
 import com.smartguard.repositories.CameraRepository;
 import jakarta.annotation.PostConstruct;
@@ -15,7 +16,10 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Base64;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -42,6 +46,7 @@ public class CloudGatewayLivePushService {
     private static final int LIVE_MAX_WIDTH = 640;
     private static final float LIVE_JPEG_QUALITY = 0.42f;
 
+    private final ObjectMapper objectMapper = new ObjectMapper();
     private final HttpClient httpClient = HttpClient.newBuilder()
             .connectTimeout(HTTP_TIMEOUT)
             .build();
@@ -153,24 +158,78 @@ public class CloudGatewayLivePushService {
             return false;
         }
 
-        String url = normalizeBase(apiBaseUrl) + "/gateway/cameras/live-frame-bin";
-        String name = camera.getName() == null ? "" : camera.getName();
-        String location = camera.getLocation() == null ? "" : camera.getLocation();
-        HttpRequest request = HttpRequest.newBuilder(URI.create(url))
-                .timeout(HTTP_TIMEOUT)
-                .header("Content-Type", "image/jpeg")
-                .header("X-Device-Key", deviceKey)
-                .header("X-Camera-Identifier", camera.getIdentifier())
-                .header("X-Camera-Name", name)
-                .header("X-Camera-Location", location)
-                .POST(HttpRequest.BodyPublishers.ofByteArray(jpeg))
-                .build();
-        HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-        if (response.statusCode() >= 300) {
-            log.warn("Live frame {} → HTTP {}", camera.getIdentifier(), response.statusCode());
-            return false;
+        // Binário primeiro; se falhar (rede/proxy), cai no JSON live-frame
+        if (pushBinary(camera, jpeg)) {
+            return true;
         }
-        return true;
+        return pushJson(camera, jpeg);
+    }
+
+    private boolean pushBinary(Camera camera, byte[] jpeg) {
+        try {
+            String url = normalizeBase(apiBaseUrl) + "/gateway/cameras/live-frame-bin";
+            HttpRequest request = HttpRequest.newBuilder(URI.create(url))
+                    .timeout(HTTP_TIMEOUT)
+                    .header("Content-Type", "image/jpeg")
+                    .header("X-Device-Key", asciiHeader(deviceKey))
+                    .header("X-Camera-Identifier", asciiHeader(camera.getIdentifier()))
+                    .header("X-Camera-Name", asciiHeader(camera.getName()))
+                    .header("X-Camera-Location", asciiHeader(camera.getLocation()))
+                    .POST(HttpRequest.BodyPublishers.ofByteArray(jpeg))
+                    .build();
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() < 300) {
+                return true;
+            }
+            log.debug("Live bin {} → HTTP {}", camera.getIdentifier(), response.statusCode());
+        } catch (Exception ex) {
+            log.debug("Live bin {} falhou: {}", camera.getIdentifier(), ex.getMessage());
+        }
+        return false;
+    }
+
+    private boolean pushJson(Camera camera, byte[] jpeg) {
+        try {
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("deviceKey", deviceKey);
+            body.put("cameraIdentifier", camera.getIdentifier());
+            body.put("cameraName", camera.getName());
+            body.put("cameraLocation", camera.getLocation());
+            body.put("imageBase64", Base64.getEncoder().encodeToString(jpeg));
+            body.put("contentType", "image/jpeg");
+
+            String url = normalizeBase(apiBaseUrl) + "/gateway/cameras/live-frame";
+            HttpRequest request = HttpRequest.newBuilder(URI.create(url))
+                    .timeout(HTTP_TIMEOUT)
+                    .header("Content-Type", "application/json")
+                    .header("X-Device-Key", asciiHeader(deviceKey))
+                    .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(body)))
+                    .build();
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() < 300) {
+                return true;
+            }
+            log.warn("Live json {} → HTTP {}", camera.getIdentifier(), response.statusCode());
+        } catch (Exception ex) {
+            log.warn("Live json {} falhou: {}", camera.getIdentifier(), ex.getMessage());
+        }
+        return false;
+    }
+
+    private static String asciiHeader(String value) {
+        if (value == null || value.isBlank()) {
+            return "-";
+        }
+        StringBuilder sb = new StringBuilder(value.length());
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (c >= 32 && c < 127 && c != '\r' && c != '\n') {
+                sb.append(c);
+            } else {
+                sb.append('_');
+            }
+        }
+        return sb.length() == 0 ? "-" : sb.toString();
     }
 
     private byte[] fetchLocalSnapshot(Long cameraId) {

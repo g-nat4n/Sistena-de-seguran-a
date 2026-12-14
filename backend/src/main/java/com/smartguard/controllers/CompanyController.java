@@ -43,6 +43,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -161,6 +162,23 @@ public class CompanyController {
                 .header(HttpHeaders.PRAGMA, "no-cache")
                 .header("X-Accel-Buffering", "no")
                 .body(companyLiveStreamService.mjpeg(id));
+    }
+
+    /** JPEG único do hub em memória (poll rápido no painel). */
+    @GetMapping(value = "/cameras/{id}/live.jpg", produces = MediaType.IMAGE_JPEG_VALUE)
+    @PreAuthorize("hasAnyRole('ADMIN', 'COMPANY_ADMIN', 'CUSTOMER_USER')")
+    public ResponseEntity<byte[]> cameraLiveJpeg(@PathVariable Long id) {
+        byte[] jpeg = companyLiveStreamService.latestJpeg(id);
+        if (jpeg == null || jpeg.length == 0) {
+            return ResponseEntity.noContent()
+                    .header(HttpHeaders.CACHE_CONTROL, "no-cache, no-store, must-revalidate")
+                    .build();
+        }
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CACHE_CONTROL, "no-cache, no-store, must-revalidate")
+                .header(HttpHeaders.PRAGMA, "no-cache")
+                .contentType(MediaType.IMAGE_JPEG)
+                .body(jpeg);
     }
 
     @PostMapping("/cameras")

@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import { getToken } from '../../services/tokenStorage'
 
 function resolveApiBase() {
@@ -12,6 +12,10 @@ function resolveApiBase() {
   return `${window.location.origin}${env.startsWith('/') ? env : `/${env}`}`.replace(/\/$/, '')
 }
 
+/**
+ * Player ao vivo: poll do JPEG em memória (~8 FPS).
+ * Não usa arquivo/snapshot do banco — só o hub live da nuvem.
+ */
 function LiveMjpegPlayerInner({
   cameraId,
   cameraName,
@@ -23,38 +27,83 @@ function LiveMjpegPlayerInner({
   fallbackUrl?: string | null
   className?: string
 }) {
-  const [liveOk, setLiveOk] = useState(true)
-  const [tick, setTick] = useState(0)
-
-  const liveSrc = useMemo(() => {
-    const token = getToken()
-    if (!token || !Number.isFinite(cameraId)) return null
-    const base = resolveApiBase()
-    // tick só muda em reconnect — não fica reiniciando o stream a cada poll da página
-    return `${base}/company/cameras/${cameraId}/live.mjpeg?access_token=${encodeURIComponent(token)}&t=${tick}`
-  }, [cameraId, tick])
+  const [src, setSrc] = useState<string | null>(null)
+  const [liveOk, setLiveOk] = useState(false)
+  const blobUrlRef = useRef<string | null>(null)
+  const failStreakRef = useRef(0)
 
   useEffect(() => {
-    setLiveOk(true)
+    let cancelled = false
+    let timer = 0
+
+    const clearBlob = () => {
+      if (blobUrlRef.current) {
+        URL.revokeObjectURL(blobUrlRef.current)
+        blobUrlRef.current = null
+      }
+    }
+
+    const tick = async () => {
+      const token = getToken()
+      if (!token || !Number.isFinite(cameraId)) {
+        setLiveOk(false)
+        timer = window.setTimeout(() => void tick(), 1500)
+        return
+      }
+
+      const base = resolveApiBase()
+      const url = `${base}/company/cameras/${cameraId}/live.jpg?t=${Date.now()}`
+      try {
+        const res = await fetch(url, {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: 'no-store',
+        })
+        if (cancelled) return
+        if (res.status === 200) {
+          const blob = await res.blob()
+          if (cancelled) return
+          const next = URL.createObjectURL(blob)
+          clearBlob()
+          blobUrlRef.current = next
+          setSrc(next)
+          setLiveOk(true)
+          failStreakRef.current = 0
+          timer = window.setTimeout(() => void tick(), 120)
+          return
+        }
+        if (res.status === 204) {
+          failStreakRef.current += 1
+          if (failStreakRef.current > 8) setLiveOk(false)
+          timer = window.setTimeout(() => void tick(), 400)
+          return
+        }
+        failStreakRef.current += 1
+        if (failStreakRef.current > 5) setLiveOk(false)
+        timer = window.setTimeout(() => void tick(), 800)
+      } catch {
+        if (cancelled) return
+        failStreakRef.current += 1
+        if (failStreakRef.current > 5) setLiveOk(false)
+        timer = window.setTimeout(() => void tick(), 1000)
+      }
+    }
+
+    void tick()
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+      clearBlob()
+    }
   }, [cameraId])
 
-  useEffect(() => {
-    if (liveOk) return
-    const id = window.setInterval(() => setTick((n) => n + 1), 4000)
-    return () => window.clearInterval(id)
-  }, [liveOk])
-
-  if (liveSrc && liveOk) {
+  if (src && liveOk) {
     return (
       <div className="relative">
         <img
-          key={liveSrc}
-          src={liveSrc}
+          src={src}
           alt={cameraName || 'Ao vivo'}
           className={className || 'aspect-video w-full object-cover'}
           decoding="async"
-          onError={() => setLiveOk(false)}
-          onLoad={() => setLiveOk(true)}
         />
         <span className="absolute left-3 top-3 rounded-md border border-sg-green/40 bg-black/55 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-sg-green">
           Ao vivo
@@ -70,7 +119,6 @@ function LiveMjpegPlayerInner({
           src={fallbackUrl}
           alt={cameraName || 'Preview'}
           className={className || 'aspect-video w-full object-cover'}
-          onError={() => undefined}
         />
         <span className="absolute left-3 top-3 rounded-md border border-sg-amber/40 bg-black/55 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-sg-amber">
           Snapshot
