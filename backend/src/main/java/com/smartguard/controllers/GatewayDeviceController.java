@@ -10,6 +10,8 @@ import com.smartguard.security.GatewayDeviceRateLimiter;
 import com.smartguard.services.CompanyOpsService;
 import com.smartguard.services.GatewayAlertIngestService;
 import com.smartguard.services.GatewayCameraSnapshotIngestService;
+import com.smartguard.services.GatewayLiveFrameIngestService;
+import java.util.Map;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -31,6 +33,7 @@ public class GatewayDeviceController {
     private final CompanyOpsService companyOpsService;
     private final GatewayAlertIngestService gatewayAlertIngestService;
     private final GatewayCameraSnapshotIngestService gatewayCameraSnapshotIngestService;
+    private final GatewayLiveFrameIngestService gatewayLiveFrameIngestService;
     private final GatewayDeviceRateLimiter gatewayDeviceRateLimiter;
 
     @PostMapping("/heartbeat")
@@ -59,6 +62,16 @@ public class GatewayDeviceController {
     ) {
         gatewayDeviceRateLimiter.checkSnapshot(request.deviceKey() + "|snap|" + clientIp(http));
         return gatewayCameraSnapshotIngestService.ingest(request);
+    }
+
+    /** Frame ao vivo (só memória) — alto volume, sem gravar evidência. */
+    @PostMapping("/cameras/live-frame")
+    public Map<String, Object> ingestLiveFrame(
+            @Valid @RequestBody GatewayCameraSnapshotRequest request,
+            HttpServletRequest http
+    ) {
+        gatewayDeviceRateLimiter.checkSnapshot(request.deviceKey() + "|live|" + clientIp(http));
+        return gatewayLiveFrameIngestService.ingest(request);
     }
 
     private static String clientIp(HttpServletRequest http) {

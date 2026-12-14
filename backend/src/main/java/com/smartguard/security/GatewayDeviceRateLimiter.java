@@ -17,7 +17,8 @@ public class GatewayDeviceRateLimiter {
      * Snapshots: várias câmeras a cada ~4s (ex.: 8 cams × 15 = 120/min).
      * O limite antigo (60) cortava o preview no painel após poucos envios.
      */
-    private static final int MAX_SNAPSHOTS_PER_MINUTE = 480;
+    /** Snapshots + live-frame (~5 FPS × N câmeras). */
+    private static final int MAX_SNAPSHOTS_PER_MINUTE = 3600;
 
     private final Map<String, Window> windows = new ConcurrentHashMap<>();
 

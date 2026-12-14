@@ -881,7 +881,8 @@ async function ensureLocalStack() {
       CLOUD_GATEWAY_ENABLED: config.cloudGatewayEnabled ? 'true' : 'false',
       CLOUD_API_BASE_URL: (config.cloudApiBaseUrl || '').trim(),
       CLOUD_GATEWAY_HEARTBEAT_MS: '30000',
-      CLOUD_GATEWAY_SNAPSHOT_MS: '1500',
+      CLOUD_GATEWAY_SNAPSHOT_MS: '5000',
+      CLOUD_GATEWAY_LIVE_MS: '200',
       CORS_ORIGINS: config.lanEnabled
         ? '*'
         : 'http://localhost:5173,http://127.0.0.1:5173,null,app://smartguard',

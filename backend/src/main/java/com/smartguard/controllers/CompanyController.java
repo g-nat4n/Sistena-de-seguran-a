@@ -1,5 +1,6 @@
 package com.smartguard.controllers;
 
+import com.smartguard.dto.alert.UpdateAlertStatusRequest;
 import com.smartguard.dto.auth.UserResponse;
 import com.smartguard.dto.company.CompanyAlertResponse;
 import com.smartguard.dto.company.CompanyBehaviorRuleRequest;
@@ -26,17 +27,27 @@ import com.smartguard.dto.company.PlanRequest;
 import com.smartguard.dto.company.PlanResponse;
 import com.smartguard.dto.company.SubscriptionRequest;
 import com.smartguard.dto.company.SubscriptionResponse;
+import com.smartguard.entities.enums.AlertPriority;
+import com.smartguard.entities.enums.AlertStatus;
+import com.smartguard.entities.enums.AlertType;
 import com.smartguard.entities.enums.SubscriptionStatus;
+import com.smartguard.services.CompanyLiveStreamService;
 import com.smartguard.services.CompanyOpsService;
 import com.smartguard.services.CompanyService;
 import com.smartguard.services.GatewayConnectionService;
 import jakarta.validation.Valid;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -57,11 +68,12 @@ public class CompanyController {
     private final CompanyService companyService;
     private final CompanyOpsService companyOpsService;
     private final GatewayConnectionService gatewayConnectionService;
+    private final CompanyLiveStreamService companyLiveStreamService;
 
     @GetMapping("/overview")
     @PreAuthorize("hasAnyRole('ADMIN', 'COMPANY_ADMIN', 'CUSTOMER_USER')")
-    public CompanyOverviewResponse overview() {
-        return companyService.overview();
+    public CompanyOverviewResponse overview(@RequestParam(required = false) Long customerId) {
+        return companyService.overview(customerId);
     }
 
     @GetMapping("/plans")
@@ -98,8 +110,8 @@ public class CompanyController {
 
     @GetMapping("/stores")
     @PreAuthorize("hasAnyRole('ADMIN', 'COMPANY_ADMIN', 'CUSTOMER_USER')")
-    public List<CompanyStoreResponse> stores() {
-        return companyService.listStores();
+    public List<CompanyStoreResponse> stores(@RequestParam(required = false) Long customerId) {
+        return companyService.listStores(customerId);
     }
 
     @PostMapping("/stores")
@@ -111,8 +123,8 @@ public class CompanyController {
 
     @GetMapping("/gateways")
     @PreAuthorize("hasAnyRole('ADMIN', 'COMPANY_ADMIN', 'CUSTOMER_USER')")
-    public List<GatewayResponse> gateways() {
-        return companyService.listGateways();
+    public List<GatewayResponse> gateways(@RequestParam(required = false) Long customerId) {
+        return companyService.listGateways(customerId);
     }
 
     @PostMapping("/gateways")
@@ -128,11 +140,50 @@ public class CompanyController {
         return companyOpsService.listCameras(customerId);
     }
 
+    @GetMapping("/cameras/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'COMPANY_ADMIN', 'CUSTOMER_USER')")
+    public CompanyCameraResponse camera(@PathVariable Long id) {
+        return companyOpsService.getCamera(id);
+    }
+
+    @GetMapping("/cameras/{id}/live")
+    @PreAuthorize("hasAnyRole('ADMIN', 'COMPANY_ADMIN', 'CUSTOMER_USER')")
+    public Map<String, Object> cameraLiveStatus(@PathVariable Long id) {
+        return companyLiveStreamService.liveStatus(id);
+    }
+
+    /** MJPEG ao vivo (loja → nuvem → navegador). Auth: Bearer ou ?access_token= */
+    @GetMapping(value = "/cameras/{id}/live.mjpeg", produces = "multipart/x-mixed-replace;boundary=smartguardframe")
+    @PreAuthorize("hasAnyRole('ADMIN', 'COMPANY_ADMIN', 'CUSTOMER_USER')")
+    public ResponseEntity<?> cameraLiveMjpeg(@PathVariable Long id) {
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CACHE_CONTROL, "no-cache, no-store, must-revalidate")
+                .header(HttpHeaders.PRAGMA, "no-cache")
+                .header("X-Accel-Buffering", "no")
+                .body(companyLiveStreamService.mjpeg(id));
+    }
+
     @PostMapping("/cameras")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAnyRole('ADMIN', 'COMPANY_ADMIN')")
     public CompanyCameraResponse createCamera(@Valid @RequestBody CompanyCameraRequest request) {
         return companyOpsService.createCamera(request);
+    }
+
+    @PutMapping("/cameras/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'COMPANY_ADMIN')")
+    public CompanyCameraResponse updateCamera(
+            @PathVariable Long id,
+            @Valid @RequestBody CompanyCameraRequest request
+    ) {
+        return companyOpsService.updateCamera(id, request);
+    }
+
+    @DeleteMapping("/cameras/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasAnyRole('ADMIN', 'COMPANY_ADMIN')")
+    public void deleteCamera(@PathVariable Long id) {
+        companyOpsService.deleteCamera(id);
     }
 
     @GetMapping("/monitoring")
@@ -145,9 +196,40 @@ public class CompanyController {
     @PreAuthorize("hasAnyRole('ADMIN', 'COMPANY_ADMIN', 'CUSTOMER_USER')")
     public List<CompanyAlertResponse> alerts(
             @RequestParam(required = false) Long customerId,
+            @RequestParam(required = false) AlertType type,
+            @RequestParam(required = false) AlertPriority priority,
+            @RequestParam(required = false) AlertStatus status,
+            @RequestParam(required = false) Long cameraId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
+            @RequestParam(required = false) String search,
             @RequestParam(defaultValue = "50") int limit
     ) {
-        return companyOpsService.listAlerts(customerId, limit);
+        return companyOpsService.searchAlerts(
+                customerId, type, priority, status, cameraId, from, to, search, limit
+        );
+    }
+
+    @GetMapping("/alerts/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'COMPANY_ADMIN', 'CUSTOMER_USER')")
+    public CompanyAlertResponse alert(@PathVariable Long id) {
+        return companyOpsService.getAlert(id);
+    }
+
+    @PatchMapping("/alerts/{id}/status")
+    @PreAuthorize("hasAnyRole('ADMIN', 'COMPANY_ADMIN', 'CUSTOMER_USER')")
+    public CompanyAlertResponse updateAlertStatus(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateAlertStatusRequest request
+    ) {
+        return companyOpsService.updateAlertStatus(id, request);
+    }
+
+    @DeleteMapping("/alerts/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasAnyRole('ADMIN', 'COMPANY_ADMIN', 'CUSTOMER_USER')")
+    public void deleteAlert(@PathVariable Long id) {
+        companyOpsService.deleteAlert(id);
     }
 
     @GetMapping("/behavior-rules")

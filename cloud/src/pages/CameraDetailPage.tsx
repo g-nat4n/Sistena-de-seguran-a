@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, MapPin } from 'lucide-react'
+import { LiveMjpegPlayer } from '../components/cameras/LiveMjpegPlayer'
 import { Badge } from '../components/ui/Badge'
 import { PageHeader } from '../components/ui/PageHeader'
 import { useWorkspace } from '../contexts/WorkspaceContext'
@@ -98,40 +99,26 @@ export function CameraDetailPage() {
         }
       />
 
-      <div
-        className={`mb-4 rounded-xl border px-4 py-3 text-sm ${
-          stale
-            ? 'border-sg-amber/40 bg-sg-amber/10 text-sg-muted'
-            : 'border-sg-blue/25 bg-sg-blue/5 text-sg-muted'
-        }`}
-      >
-        {stale
-          ? `Último frame há ${staleSec}s — o PC da loja não está enviando snapshots novos (Gateway → Nuvem / Vision).`
-          : 'Preview por snapshots (~1–1,5s). Ainda não é stream contínuo — RTSP fluido fica no app da loja.'}
+      <div className="mb-4 rounded-xl border border-sg-blue/25 bg-sg-blue/5 px-4 py-3 text-sm text-sg-muted">
+        Ao vivo no painel via stream MJPEG do PC da loja (Gateway → Nuvem). Se cair, usa o último snapshot.
+        {stale ? ` Snapshot de apoio há ${staleSec}s.` : null}
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[1.4fr_0.8fr]">
         <div className="overflow-hidden rounded-xl border border-sg-border bg-sg-card">
-          {preview ? (
-            preview.includes('.m3u8') ? (
-              <div className="flex aspect-video flex-col items-center justify-center gap-2 p-4 text-sm text-sg-muted">
-                <p>Stream HLS disponível</p>
-                <a href={preview} className="text-sg-blue underline break-all" target="_blank" rel="noreferrer">
-                  {preview}
-                </a>
-              </div>
-            ) : (
-              <img
-                key={`${camera.snapshotUrl}-${tick}`}
-                src={preview}
-                alt={camera.name}
-                className="aspect-video w-full object-cover"
-              />
-            )
-          ) : (
-            <div className="flex aspect-video items-center justify-center text-sg-muted">
-              Sem preview — aguardando snapshot do gateway ou mídia demo
+          {preview && preview.includes('.m3u8') ? (
+            <div className="flex aspect-video flex-col items-center justify-center gap-2 p-4 text-sm text-sg-muted">
+              <p>Stream HLS disponível</p>
+              <a href={preview} className="break-all text-sg-blue underline" target="_blank" rel="noreferrer">
+                {preview}
+              </a>
             </div>
+          ) : (
+            <LiveMjpegPlayer
+              cameraId={camera.id}
+              cameraName={camera.name}
+              fallbackUrl={preview && !preview.includes('.m3u8') ? preview : null}
+            />
           )}
           <div className="border-t border-sg-border px-4 py-3 text-xs text-sg-muted">
             {camera.identifier} · {camera.type}

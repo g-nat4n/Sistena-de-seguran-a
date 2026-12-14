@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { LiveMjpegPlayer } from '../components/cameras/LiveMjpegPlayer'
 import { Badge } from '../components/ui/Badge'
 import { PageHeader } from '../components/ui/PageHeader'
 import { useWorkspace } from '../contexts/WorkspaceContext'
@@ -109,7 +110,18 @@ export function MonitoringPage() {
                 className={`overflow-hidden rounded-xl border bg-sg-card/90 transition hover:border-sg-blue/40 ${tone(item.status)}`}
               >
                 <div className="relative aspect-video bg-black/40">
-                  {item.previewUrl ? (
+                  {item.kind === 'CAMERA' ? (
+                    <LiveMjpegPlayer
+                      cameraId={item.id}
+                      cameraName={item.name}
+                      fallbackUrl={
+                        item.previewUrl
+                          ? `${item.previewUrl}${item.previewUrl.includes('?') ? '&' : '?'}t=${encodeURIComponent(item.lastSeenAt || String(Date.now()))}`
+                          : null
+                      }
+                      className="h-full w-full object-cover opacity-90"
+                    />
+                  ) : item.previewUrl ? (
                     <img
                       src={`${item.previewUrl}${item.previewUrl.includes('?') ? '&' : '?'}t=${encodeURIComponent(item.lastSeenAt || String(Date.now()))}`}
                       alt=""
