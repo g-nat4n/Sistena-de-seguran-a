@@ -13,16 +13,20 @@ import com.smartguard.entities.Customer;
 import com.smartguard.entities.Gateway;
 import com.smartguard.entities.Plan;
 import com.smartguard.entities.Store;
+import com.smartguard.entities.enums.AlertStatus;
 import com.smartguard.entities.enums.GatewayStatus;
 import com.smartguard.entities.enums.GatewayType;
 import com.smartguard.exceptions.BusinessException;
 import com.smartguard.exceptions.ResourceNotFoundException;
+import com.smartguard.repositories.AlertRepository;
 import com.smartguard.repositories.CameraRepository;
 import com.smartguard.repositories.CustomerRepository;
 import com.smartguard.repositories.GatewayRepository;
 import com.smartguard.repositories.PlanRepository;
 import com.smartguard.repositories.StoreRepository;
 import com.smartguard.repositories.UserRepository;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -42,15 +46,20 @@ public class CompanyService {
     private final StoreRepository storeRepository;
     private final CameraRepository cameraRepository;
     private final UserRepository userRepository;
+    private final AlertRepository alertRepository;
 
     @Transactional(readOnly = true)
-    public CompanyOverviewResponse overview() {
-        Long customerId = currentCustomerIdOrNull();
+    public CompanyOverviewResponse overview(Long customerIdFilter) {
+        Instant dayStart = Instant.now().truncatedTo(ChronoUnit.DAYS);
+        Long customerId = resolveCustomerScope(customerIdFilter);
         if (customerId != null) {
             List<Store> stores = storeRepository.findByCustomerIdOrderByNameAsc(customerId);
             List<Long> storeIds = stores.stream().map(Store::getId).toList();
             long cameras = storeIds.isEmpty() ? 0 : storeIds.stream().mapToLong(cameraRepository::countByStoreId).sum();
             long gateways = gatewayRepository.countByCustomerId(customerId);
+            long alertsToday = storeIds.isEmpty() ? 0 : alertRepository.countByStoreIdsAndOccurredAtAfter(storeIds, dayStart);
+            long underReview = storeIds.isEmpty() ? 0 : alertRepository.countByStoreIdsAndStatus(storeIds, AlertStatus.UNDER_REVIEW);
+            long confirmed = storeIds.isEmpty() ? 0 : alertRepository.countByStoreIdsAndStatus(storeIds, AlertStatus.CONFIRMED);
             return new CompanyOverviewResponse(
                     1,
                     1,
@@ -58,9 +67,13 @@ public class CompanyService {
                     cameras,
                     gateways,
                     gatewayRepository.findByCustomerIdOrderByNameAsc(customerId).stream()
-                            .filter(g -> g.getStatus() == GatewayStatus.ONLINE).count(),
+                            .filter(GatewayPresence::isEffectivelyOnline).count(),
                     gatewayRepository.findByCustomerIdOrderByNameAsc(customerId).stream()
-                            .filter(g -> g.getStatus() == GatewayStatus.PENDING).count()
+                            .filter(g -> !GatewayPresence.isEffectivelyOnline(g)
+                                    && g.getStatus() == GatewayStatus.PENDING).count(),
+                    alertsToday,
+                    underReview,
+                    confirmed
             );
         }
         return new CompanyOverviewResponse(
@@ -69,8 +82,14 @@ public class CompanyService {
                 storeRepository.count(),
                 cameraRepository.count(),
                 gatewayRepository.count(),
-                gatewayRepository.countByStatus(GatewayStatus.ONLINE),
-                gatewayRepository.countByStatus(GatewayStatus.PENDING)
+                gatewayRepository.findAll().stream().filter(GatewayPresence::isEffectivelyOnline).count(),
+                gatewayRepository.findAll().stream()
+                        .filter(g -> !GatewayPresence.isEffectivelyOnline(g)
+                                && g.getStatus() == GatewayStatus.PENDING)
+                        .count(),
+                alertRepository.countByOccurredAtBetween(dayStart, Instant.now().plus(1, ChronoUnit.DAYS)),
+                alertRepository.countByStatus(AlertStatus.UNDER_REVIEW),
+                alertRepository.countByStatus(AlertStatus.CONFIRMED)
         );
     }
 
@@ -131,8 +150,8 @@ public class CompanyService {
     }
 
     @Transactional(readOnly = true)
-    public List<CompanyStoreResponse> listStores() {
-        Long customerId = currentCustomerIdOrNull();
+    public List<CompanyStoreResponse> listStores(Long customerIdFilter) {
+        Long customerId = resolveCustomerScope(customerIdFilter);
         List<Store> stores = customerId == null
                 ? storeRepository.findAll()
                 : storeRepository.findByCustomerIdOrderByNameAsc(customerId);
@@ -160,12 +179,33 @@ public class CompanyService {
     }
 
     @Transactional(readOnly = true)
-    public List<GatewayResponse> listGateways() {
-        Long customerId = currentCustomerIdOrNull();
+    public List<GatewayResponse> listGateways(Long customerIdFilter) {
+        Long customerId = resolveCustomerScope(customerIdFilter);
         List<Gateway> gateways = customerId == null
                 ? gatewayRepository.findAllByOrderByNameAsc()
                 : gatewayRepository.findByCustomerIdOrderByNameAsc(customerId);
         return gateways.stream().map(this::toGateway).toList();
+    }
+
+    /**
+     * CUSTOMER_USER: sempre o próprio cliente.
+     * Operadora: pode filtrar por customerId; sem filtro = visão global.
+     */
+    private Long resolveCustomerScope(Long customerIdFilter) {
+        Long mine = currentCustomerIdOrNull();
+        if (mine != null) {
+            if (customerIdFilter != null && !mine.equals(customerIdFilter)) {
+                throw new BusinessException("Acesso negado a este cliente");
+            }
+            return mine;
+        }
+        if (customerIdFilter == null) {
+            return null;
+        }
+        if (!customerRepository.existsById(customerIdFilter)) {
+            throw new ResourceNotFoundException("Cliente não encontrado: " + customerIdFilter);
+        }
+        return customerIdFilter;
     }
 
     private Long currentCustomerIdOrNull() {
@@ -191,6 +231,9 @@ public class CompanyService {
         if (request.storeId() != null) {
             store = storeRepository.findById(request.storeId())
                     .orElseThrow(() -> new ResourceNotFoundException("Loja não encontrada: " + request.storeId()));
+            if (store.getCustomer() == null || !store.getCustomer().getId().equals(customer.getId())) {
+                throw new BusinessException("A loja não pertence ao cliente selecionado");
+            }
         }
         String deviceKey = blankToNull(request.deviceKey());
         if (deviceKey == null) {
@@ -295,7 +338,7 @@ public class CompanyService {
                 gateway.getDeviceKey(),
                 gateway.getName(),
                 type.name(),
-                gateway.getStatus().name(),
+                GatewayPresence.effectiveStatus(gateway),
                 gateway.getLastSeenAt(),
                 gateway.getNotes(),
                 gateway.getSnapshotUrl(),

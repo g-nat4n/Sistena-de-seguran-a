@@ -7,6 +7,9 @@ public record CompanyOverviewResponse(
         long cameras,
         long gateways,
         long gatewaysOnline,
-        long gatewaysPending
+        long gatewaysPending,
+        long alertsToday,
+        long alertsUnderReview,
+        long alertsConfirmed
 ) {
 }
