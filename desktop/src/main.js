@@ -752,8 +752,10 @@ async function ensureVision() {
         VISION_SERVICE_TOKEN: 'smartguard-vision-dev-token',
         VISION_PUBLIC_BASE_URL: 'http://127.0.0.1:8090',
         DETECTION_ENABLED: 'true',
-        // Presença simples gera ruído com HOG; permanência/comportamento ficam ligados
-        PERSON_ALERT_ENABLED: 'false',
+        // Presença estável gera alerta auxiliar e sobe para a nuvem (Gateway→Nuvem)
+        PERSON_ALERT_ENABLED: 'true',
+        MIN_ALERT_CONFIDENCE: '0.55',
+        LOITERING_SECONDS: '12',
         // Menos calor no Mac/PC: menos frames, imgsz menor, poucas threads Torch
         DETECTION_EVERY_N_FRAMES: '8',
         YOLO_IMGSZ: '416',

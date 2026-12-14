@@ -98,11 +98,29 @@ def fetch_vision_rules(force: bool = False) -> dict[str, Any]:
     return data
 
 
+# Se o catálogo vier vazio/quebrado, ainda assim liberamos os tipos principais da loja.
+_CORE_ALERT_TYPES = {
+    "UNUSUAL_DWELL",
+    "POSSIBLE_CONCEALMENT",
+    "POSSIBLE_PICKUP",
+    "RESTRICTED_AREA_ENTRY",
+    "LINE_CROSSING",
+    "RAPID_MOVEMENT",
+    "GROUP_LOITERING",
+    "POSSIBLE_CARRYING",
+    "POSSIBLE_CROUCH",
+    "SUSPICIOUS_MOVEMENT",
+    "ABANDONED_OBJECT",
+}
+
+
 def is_type_enabled(alert_type: str, rules: dict[str, Any] | None = None) -> bool:
     cfg = rules or fetch_vision_rules()
     enabled = cfg.get("enabledTypes")
     if enabled is None:
         return True
+    if len(enabled) == 0:
+        return alert_type in _CORE_ALERT_TYPES
     return alert_type in enabled
 
 

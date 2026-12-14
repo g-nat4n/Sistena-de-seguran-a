@@ -225,8 +225,8 @@ class StreamManager:
                         last_buffer_push = now
 
                     frame_index += 1
-                    # Preview a cada ~5 frames (snapshot nuvem não precisa de todo frame)
-                    if frame_index % 5 == 0:
+                    # Preview frequente para o sync Gateway→Nuvem (~2–4s)
+                    if frame_index % 2 == 0:
                         self._store_preview_frame(camera_id, frame)
 
                     if DETECTION_ENABLED and tracker is not None and frame_index % DETECTION_EVERY_N_FRAMES == 0:

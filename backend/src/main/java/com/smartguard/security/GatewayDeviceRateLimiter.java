@@ -11,12 +11,27 @@ import org.springframework.stereotype.Component;
 @Component
 public class GatewayDeviceRateLimiter {
 
-    private static final int MAX_PER_MINUTE = 60;
+    /** Heartbeat/alertas. */
+    private static final int MAX_PER_MINUTE = 120;
+    /**
+     * Snapshots: várias câmeras a cada ~4s (ex.: 8 cams × 15 = 120/min).
+     * O limite antigo (60) cortava o preview no painel após poucos envios.
+     */
+    private static final int MAX_SNAPSHOTS_PER_MINUTE = 480;
 
     private final Map<String, Window> windows = new ConcurrentHashMap<>();
 
     public void check(String key) {
+        check(key, MAX_PER_MINUTE);
+    }
+
+    public void checkSnapshot(String key) {
+        check(key, MAX_SNAPSHOTS_PER_MINUTE);
+    }
+
+    public void check(String key, int maxPerMinute) {
         String k = key == null || key.isBlank() ? "unknown" : key.trim();
+        int limit = Math.max(1, maxPerMinute);
         long minute = Instant.now().getEpochSecond() / 60;
         Window window = windows.compute(k, (ignored, prev) -> {
             if (prev == null || prev.minute != minute) {
@@ -25,7 +40,7 @@ public class GatewayDeviceRateLimiter {
             prev.count.incrementAndGet();
             return prev;
         });
-        if (window.count.get() > MAX_PER_MINUTE) {
+        if (window.count.get() > limit) {
             throw new BusinessException("Muitas requisições do gateway. Tente novamente em instantes.");
         }
     }

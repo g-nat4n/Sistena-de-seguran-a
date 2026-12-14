@@ -182,17 +182,17 @@ class EventEngine:
             and is_type_enabled("SUSPICIOUS_MOVEMENT", rules)
             and self._can_emit(camera_id, "SUSPICIOUS_MOVEMENT")
         ):
-            stable = [t for t in tracks if t.hits >= 12 and t.confidence >= 0.65]
+            stable = [t for t in tracks if t.hits >= 8 and t.confidence >= 0.50]
             if stable:
                 best = max(stable, key=lambda item: item.confidence)
                 if not best.movement_alerted and best.confidence >= min_conf:
                     event = DetectionEvent(
                         alert_type="SUSPICIOUS_MOVEMENT",
-                        priority="LOW",
+                        priority="MEDIUM",
                         description=(
-                            f"Presença estável anônima (track #{best.track_id}, "
+                            f"Presença detectada (track #{best.track_id}, "
                             f"conf={best.confidence:.2f}, hits={best.hits}). "
-                            "Alerta auxiliar — revisar se necessário."
+                            "Alerta auxiliar da IA — revisar no painel."
                         ),
                         confidence=best.confidence,
                     )
@@ -211,11 +211,11 @@ class EventEngine:
         last = self._last_alert_at.get(key, 0.0)
         cooldown = ALERT_COOLDOWN_SECONDS
         if alert_type == "SUSPICIOUS_MOVEMENT":
-            cooldown = max(cooldown, 300.0)
+            cooldown = max(cooldown, 90.0)
         if alert_type == "PERSON_PASSING":
-            cooldown = max(cooldown, 240.0)
+            cooldown = max(cooldown, 180.0)
         if alert_type == "POSSIBLE_CONCEALMENT":
-            cooldown = max(cooldown, 120.0)
+            cooldown = max(cooldown, 90.0)
         if alert_type in {"LINE_CROSSING", "RESTRICTED_AREA_ENTRY"}:
             cooldown = max(cooldown, 90.0)
         if alert_type in {"POSSIBLE_PICKUP", "POSSIBLE_CARRYING", "RAPID_MOVEMENT"}:

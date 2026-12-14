@@ -64,28 +64,57 @@ public class CloudGatewaySnapshotSyncService {
         return enabled && !apiBaseUrl.isBlank() && !deviceKey.isBlank();
     }
 
+    private long cycles;
+    private long lastSummaryAtMs;
+
     @Scheduled(fixedDelayString = "${smartguard.cloud-gateway.snapshot-interval-ms:4000}", initialDelay = 4000)
     public void pushAllSnapshots() {
         if (!isConfigured()) {
             return;
         }
         List<Camera> cameras = cameraRepository.findAllByOrderByNameAsc();
+        int sent = 0;
+        int skippedEmpty = 0;
+        int failed = 0;
         for (Camera camera : cameras) {
             if (camera.getId() == null) {
                 continue;
             }
             try {
-                pushOne(camera);
+                if (pushOne(camera)) {
+                    sent++;
+                } else {
+                    skippedEmpty++;
+                }
             } catch (Exception ex) {
-                log.debug("Snapshot câmera {} não enviado: {}", camera.getIdentifier(), ex.getMessage());
+                failed++;
+                log.warn("Snapshot câmera {} não enviado: {}", camera.getIdentifier(), ex.getMessage());
             }
+        }
+        cycles++;
+        long now = System.currentTimeMillis();
+        if (now - lastSummaryAtMs >= 20_000L) {
+            lastSummaryAtMs = now;
+            log.info(
+                    "Sync snapshots nuvem: enviados={} semFrame={} falhas={} cams={} ciclo={}",
+                    sent,
+                    skippedEmpty,
+                    failed,
+                    cameras.size(),
+                    cycles
+            );
         }
     }
 
-    private void pushOne(Camera camera) throws Exception {
+    /** @return true se enviou com sucesso */
+    private boolean pushOne(Camera camera) throws Exception {
         byte[] jpeg = fetchLocalSnapshot(camera.getId());
-        if (jpeg == null || jpeg.length == 0 || jpeg.length > MAX_BYTES) {
-            return;
+        if (jpeg == null || jpeg.length == 0) {
+            return false;
+        }
+        if (jpeg.length > MAX_BYTES) {
+            log.warn("Snapshot {} grande demais ({} bytes) — ignorado", camera.getIdentifier(), jpeg.length);
+            return false;
         }
 
         Map<String, Object> body = new LinkedHashMap<>();
@@ -112,22 +141,24 @@ public class CloudGatewaySnapshotSyncService {
                     response.statusCode(),
                     truncate(response.body())
             );
+            return false;
         }
+        return true;
     }
 
     private byte[] fetchLocalSnapshot(Long cameraId) {
         try {
             URI uri = URI.create(visionBaseUrl + "/streams/" + cameraId + "/snapshot");
             HttpRequest request = HttpRequest.newBuilder(uri)
-                    .timeout(Duration.ofSeconds(5))
+                    .timeout(Duration.ofSeconds(3))
                     .GET()
                     .build();
             HttpResponse<byte[]> response = httpClient.send(request, HttpResponse.BodyHandlers.ofByteArray());
             if (response.statusCode() == 200 && response.body() != null && response.body().length > 0) {
                 return response.body();
             }
-        } catch (Exception ignored) {
-            // sem frame ainda
+        } catch (Exception ex) {
+            log.debug("Vision sem snapshot cameraId={}: {}", cameraId, ex.getMessage());
         }
         return null;
     }

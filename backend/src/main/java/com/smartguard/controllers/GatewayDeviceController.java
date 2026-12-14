@@ -57,7 +57,7 @@ public class GatewayDeviceController {
             @Valid @RequestBody GatewayCameraSnapshotRequest request,
             HttpServletRequest http
     ) {
-        gatewayDeviceRateLimiter.check(request.deviceKey() + "|snap|" + clientIp(http));
+        gatewayDeviceRateLimiter.checkSnapshot(request.deviceKey() + "|snap|" + clientIp(http));
         return gatewayCameraSnapshotIngestService.ingest(request);
     }
 
